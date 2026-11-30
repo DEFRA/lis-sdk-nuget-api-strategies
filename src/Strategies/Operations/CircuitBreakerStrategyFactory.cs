@@ -82,6 +82,11 @@ public sealed class CircuitBreakerStrategyFactory<TService>
 
     public ICircuitBreakerStrategyFactory<TService> WithDefaultFailureRatio(double failureRatio)
     {
+        if (!double.IsFinite(failureRatio))
+        {
+            throw new ArgumentOutOfRangeException(nameof(failureRatio));
+        }
+
         ArgumentOutOfRangeException.ThrowIfLessThan(failureRatio, 0.001);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(failureRatio, 1.0);
 
@@ -101,7 +106,7 @@ public sealed class CircuitBreakerStrategyFactory<TService>
 
     public ICircuitBreakerStrategyFactory<TService> WithDefaultMinimumThroughput(int minimumThroughput)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(minimumThroughput, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(minimumThroughput, 2);
 
         DefaultMinimumThroughput = minimumThroughput;
 

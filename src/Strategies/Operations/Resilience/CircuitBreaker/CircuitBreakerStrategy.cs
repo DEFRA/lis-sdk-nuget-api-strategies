@@ -16,8 +16,7 @@ using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Resilience.Circ
 using Defra.Livestock.Sdk.Api.Strategies.Operations.Base;
 using Defra.Livestock.Sdk.Api.Strategies.Operations.Constants;
 using Defra.Livestock.Sdk.Api.Strategies.Operations.Resilience.CircuitBreaker.Constants;
-using Polly;
-using Polly.CircuitBreaker;
+using Defra.Livestock.Sdk.Api.Strategies.Operations.Resilience.CircuitBreaker.State;
 using Polly.Registry;
 
 /// <summary>
@@ -29,9 +28,7 @@ public sealed partial class CircuitBreakerStrategy<TService>
         ICircuitBreakerStrategy<TService>
     where TService : class
 {
-    private const int DefaultSamplingDurationMs = 30_000;
     private const int DefaultDurationOfBreakMs = 30_000;
-    private const int DefaultMinimumThroughput = 2;
 
     public CircuitBreakerStrategy(ResiliencePipelineRegistry<string> pipelineRegistry)
     {
@@ -66,9 +63,9 @@ public sealed partial class CircuitBreakerStrategy<TService>
 
     private double? FailureRatio { get; set; }
 
-    private int SamplingDurationMs { get; set; } = DefaultSamplingDurationMs;
+    private int? SamplingDurationMs { get; set; }
 
-    private int MinimumThroughput { get; set; } = DefaultMinimumThroughput;
+    private int? MinimumThroughput { get; set; }
 
     private int DurationOfBreakMs { get; set; } = DefaultDurationOfBreakMs;
 
@@ -135,6 +132,11 @@ public sealed partial class CircuitBreakerStrategy<TService>
 
     public ICircuitBreakerStrategy<TService> WithFailureRatio(double failureRatio)
     {
+        if (!double.IsFinite(failureRatio))
+        {
+            throw new ArgumentOutOfRangeException(nameof(failureRatio));
+        }
+
         ArgumentOutOfRangeException.ThrowIfLessThan(failureRatio, 0.001);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(failureRatio, 1.0);
 
@@ -154,7 +156,7 @@ public sealed partial class CircuitBreakerStrategy<TService>
 
     public ICircuitBreakerStrategy<TService> WithMinimumThroughput(int minimumThroughput)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(minimumThroughput, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(minimumThroughput, 2);
 
         MinimumThroughput = minimumThroughput;
 
@@ -298,25 +300,49 @@ public sealed partial class CircuitBreakerStrategy<TService>
 
         await ExecuteRequestValidation();
 
-        var pipeline = GetOrCreatePipeline<TResult>(CircuitKey!);
-
+        var circuit = GetOrCreateCircuit(CircuitKey!);
         var ct = CancellationToken!.Value;
 
-        try
+        var handledExceptionPredicates = HandledExceptions.ToArray();
+        var excludedExceptionPredicates = ExcludedExceptions.ToArray();
+        var handledResultPredicates = HandledResultPredicates.OfType<Func<TResult, bool>>().ToArray();
+
+        // ReSharper disable once MoveLocalFunctionAfterJumpStatement
+        static bool IsHandledException(
+            Exception exception,
+            CancellationToken token,
+            IReadOnlyList<Func<Exception, CancellationToken, bool>> handledPredicates,
+            IReadOnlyList<Func<Exception, CancellationToken, bool>> excludedPredicates)
         {
-            var result = await pipeline.ExecuteAsync(
-                async token => await ExecuteConfiguredActionAsync<TResult>(token),
-                ct);
+            if (exception is OperationCanceledException && token.IsCancellationRequested)
+            {
+                return false;
+            }
 
-            await InvokeAfterExecuteAction();
+            if (excludedPredicates.Any(predicate => predicate(exception, token)))
+            {
+                return false;
+            }
 
-            LogSuccessfullyExecutedAction();
-
-            return result;
+            return handledPredicates.Count == 0 ||
+                   handledPredicates.Any(predicate => predicate(exception, token));
         }
-        catch (BrokenCircuitException ex)
+
+        var outcome = await circuit.ExecuteAsync(
+            ExecuteConfiguredActionAsync<TResult>,
+            (exception, token) => IsHandledException(
+                exception,
+                token,
+                handledExceptionPredicates,
+                excludedExceptionPredicates),
+            result => handledResultPredicates.Any(predicate => predicate(result)),
+            ct);
+
+        if (outcome.IsCircuitRejection)
         {
-            LogCircuitBreakerOpen(CircuitKey!, ex);
+            var exception = outcome.Exception!;
+
+            LogCircuitBreakerOpen(CircuitKey!, exception);
 
             if (ConfiguredFallback != null)
             {
@@ -325,19 +351,31 @@ public sealed partial class CircuitBreakerStrategy<TService>
 
             throw new CircuitBreakerOpenException(
                 $"Circuit breaker '{CircuitKey!}' is open. Requests are temporarily blocked.",
-                ex);
+                exception);
         }
-        catch (Exception ex) when (IsHandledException(ex))
-        {
-            LogCircuitBreakerOperationEncounteredHandledFailure(CircuitKey!, ex);
 
-            if (ConfiguredFallback != null)
+        if (outcome.Exception is { } actionException)
+        {
+            if (outcome.IsHandledException)
             {
-                return await ExecuteFallbackWithLoggingAsync<TResult>(ct);
+                LogCircuitBreakerOperationEncounteredHandledFailure(CircuitKey!, actionException);
+
+                if (ConfiguredFallback != null)
+                {
+                    return await ExecuteFallbackWithLoggingAsync<TResult>(ct);
+                }
             }
 
-            throw;
+            outcome.GetResultOrThrow();
         }
+
+        var result = outcome.GetResultOrThrow();
+
+        await InvokeAfterExecuteAction();
+
+        LogSuccessfullyExecutedAction();
+
+        return result;
     }
 
     private void ValidateConfiguration()
@@ -375,6 +413,21 @@ public sealed partial class CircuitBreakerStrategy<TService>
         if (ConsecutiveFailureThreshold == null && FailureRatio == null)
         {
             throw new InvalidOperationException(CircuitBreakerStrategyConstants.Errors.ThresholdsRequired);
+        }
+
+        if (FailureRatio.HasValue)
+        {
+            if (MinimumThroughput == null)
+            {
+                throw new InvalidOperationException(
+                    CircuitBreakerStrategyConstants.Errors.MinimumThroughputRequired);
+            }
+
+            if (SamplingDurationMs == null)
+            {
+                throw new InvalidOperationException(
+                    CircuitBreakerStrategyConstants.Errors.SamplingDurationRequired);
+            }
         }
     }
 
@@ -421,133 +474,62 @@ public sealed partial class CircuitBreakerStrategy<TService>
 
             default:
                 throw new InvalidOperationException(
-                    $"Configured fallback return type does not match '{typeof(TResult).Name}'.");
+                    $"Circuit breaker configured fallback return type does not match '{typeof(TResult).Name}'.");
         }
     }
 
-    private ResiliencePipeline<TResult> GetOrCreatePipeline<TResult>(string key)
+    private CircuitBreakerState GetOrCreateCircuit(string key)
     {
-        return PipelineRegistry.GetOrAddPipeline<TResult>(key, builder =>
+        var consecutiveThreshold = ConsecutiveFailureThreshold;
+        var failureRatio = FailureRatio;
+        var minimumThroughput = MinimumThroughput;
+        TimeSpan? samplingDuration = SamplingDurationMs.HasValue
+            ? TimeSpan.FromMilliseconds(SamplingDurationMs.Value)
+            : null;
+        var breakDuration = TimeSpan.FromMilliseconds(DurationOfBreakMs);
+        var logger = Logger!;
+        var onBreakAction = OnBreakAction;
+        var onResetAction = OnResetAction;
+        var onHalfOpenAction = OnHalfOpenAction;
+
+        var state = CircuitBreakerState.GetOrAdd(PipelineRegistry, key, () => new CircuitBreakerState(
+            consecutiveThreshold,
+            failureRatio,
+            minimumThroughput,
+            samplingDuration,
+            breakDuration,
+            (reason, exception, duration) =>
+            {
+                var tag = $"{key}:{reason}";
+
+                LogCircuitOpened(logger, tag, duration.TotalSeconds, exception?.Message);
+
+                onBreakAction?.Invoke(
+                    exception ??
+                    new InvalidOperationException($"Circuit breaker opened due to handled result outcome in '{tag}'."),
+                    duration);
+            },
+            reason =>
+            {
+                LogCircuitClosed(logger, $"{key}:{reason}");
+
+                onResetAction?.Invoke();
+            },
+            reason =>
+            {
+                LogCircuitHalfOpened(logger, $"{key}:{reason}");
+
+                onHalfOpenAction?.Invoke();
+            },
+            onCallbackFailure: () => LogLifecycleCallbackFailed(logger),
+            onSaturated: () => LogLifecycleSaturated(logger)));
+
+        if (state.TryReportConfigurationConflict(
+                consecutiveThreshold, failureRatio, minimumThroughput, samplingDuration, breakDuration))
         {
-            var shouldHandle = BuildPredicate<TResult>();
-            var breakDuration = TimeSpan.FromMilliseconds(DurationOfBreakMs);
-
-            AddConsecutiveBreaker(builder, key, breakDuration, shouldHandle);
-            AddRatioBreaker(builder, key, breakDuration, shouldHandle);
-        });
-    }
-
-    private PredicateBuilder<TResult> BuildPredicate<TResult>()
-    {
-        return new PredicateBuilder<TResult>()
-            .Handle<Exception>(IsHandledException)
-            .HandleResult(IsHandledResult);
-    }
-
-    private bool IsHandledResult<TResult>(TResult result)
-    {
-        return HandledResultPredicates.OfType<Func<TResult, bool>>().Any(predicate => predicate(result));
-    }
-
-    private void AddConsecutiveBreaker<TResult>(
-        ResiliencePipelineBuilder<TResult> builder,
-        string key,
-        TimeSpan breakDuration,
-        PredicateBuilder<TResult> shouldHandle)
-    {
-        if (!ConsecutiveFailureThreshold.HasValue)
-        {
-            return;
+            LogCircuitConfigurationConflict(logger);
         }
 
-        var threshold = ConsecutiveFailureThreshold.Value;
-        var minThroughput = Math.Max(2, threshold);
-        var ratio = threshold < 2 ? 0.5 : 1.0;
-
-        builder.AddCircuitBreaker(new CircuitBreakerStrategyOptions<TResult>
-        {
-            BreakDuration = breakDuration,
-            SamplingDuration = TimeSpan.FromHours(24),
-            FailureRatio = ratio,
-            MinimumThroughput = minThroughput,
-            ShouldHandle = shouldHandle,
-            OnOpened = CreateOnOpenedHandler<TResult>($"{key}:consecutive"),
-            OnClosed = CreateOnClosedHandler<TResult>($"{key}:consecutive"),
-            OnHalfOpened = CreateOnHalfOpenedHandler($"{key}:consecutive"),
-        });
-    }
-
-    private void AddRatioBreaker<TResult>(
-        ResiliencePipelineBuilder<TResult> builder,
-        string key,
-        TimeSpan breakDuration,
-        PredicateBuilder<TResult> shouldHandle)
-    {
-        if (!FailureRatio.HasValue)
-        {
-            return;
-        }
-
-        var samplingDuration = TimeSpan.FromMilliseconds(SamplingDurationMs);
-        var minThroughput = Math.Max(2, MinimumThroughput);
-
-        builder.AddCircuitBreaker(new CircuitBreakerStrategyOptions<TResult>
-        {
-            BreakDuration = breakDuration,
-            SamplingDuration = samplingDuration,
-            FailureRatio = FailureRatio.Value,
-            MinimumThroughput = minThroughput,
-            ShouldHandle = shouldHandle,
-            OnOpened = CreateOnOpenedHandler<TResult>($"{key}:ratio"),
-            OnClosed = CreateOnClosedHandler<TResult>($"{key}:ratio"),
-            OnHalfOpened = CreateOnHalfOpenedHandler($"{key}:ratio"),
-        });
-    }
-
-    private Func<OnCircuitOpenedArguments<TResult>, ValueTask> CreateOnOpenedHandler<TResult>(string tag) => args =>
-    {
-        LogCircuitOpened(tag, args.BreakDuration.TotalSeconds, args.Outcome.Exception?.Message);
-
-        var ex = args.Outcome.Exception ??
-                 new InvalidOperationException($"Circuit opened due to handled result outcome in '{tag}'.");
-
-        OnBreakAction?.Invoke(ex, args.BreakDuration);
-
-        return ValueTask.CompletedTask;
-    };
-
-    private Func<OnCircuitClosedArguments<TResult>, ValueTask> CreateOnClosedHandler<TResult>(string tag) => _ =>
-    {
-        LogCircuitClosed(tag);
-
-        OnResetAction?.Invoke();
-
-        return ValueTask.CompletedTask;
-    };
-
-    private Func<OnCircuitHalfOpenedArguments, ValueTask> CreateOnHalfOpenedHandler(string tag) => _ =>
-    {
-        LogCircuitHalfOpened(tag);
-
-        OnHalfOpenAction?.Invoke();
-
-        return ValueTask.CompletedTask;
-    };
-
-    private bool IsHandledException(Exception ex)
-    {
-        var cancellationToken = CancellationToken ?? System.Threading.CancellationToken.None;
-
-        if (ex is OperationCanceledException && cancellationToken.IsCancellationRequested)
-        {
-            return false;
-        }
-
-        if (ExcludedExceptions.Any(predicate => predicate(ex, cancellationToken)))
-        {
-            return false;
-        }
-
-        return HandledExceptions.Count == 0 || HandledExceptions.Any(predicate => predicate(ex, cancellationToken));
+        return state;
     }
 }

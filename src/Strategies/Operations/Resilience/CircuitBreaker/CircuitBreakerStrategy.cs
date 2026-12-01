@@ -489,14 +489,19 @@ public sealed partial class CircuitBreakerStrategy<TService>
             ? TimeSpan.FromMilliseconds(SamplingDurationMs.Value)
             : null;
         var breakDuration = TimeSpan.FromMilliseconds(DurationOfBreakMs);
-        var logger = Logger!;
 
-        var state = CircuitBreakerState.GetOrAdd(PipelineRegistry, key, () => new CircuitBreakerState(
+        var configuration = new CircuitBreakerConfiguration(
             consecutiveThreshold,
             failureRatio,
             minimumThroughput,
             samplingDuration,
-            breakDuration));
+            breakDuration);
+        var logger = Logger!;
+
+        var state = CircuitBreakerState.GetOrAdd(
+            PipelineRegistry,
+            key,
+            () => new CircuitBreakerState(configuration));
 
         if (state.TryReportConfigurationConflict(
                 consecutiveThreshold, failureRatio, minimumThroughput, samplingDuration, breakDuration))

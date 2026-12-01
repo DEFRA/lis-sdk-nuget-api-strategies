@@ -38,47 +38,24 @@ internal sealed class CircuitBreakerState
     private int configurationConflictReported;
 
     public CircuitBreakerState(
-        int? consecutiveThreshold,
-        double? failureRatio,
-        int? minimumThroughput,
-        TimeSpan? samplingDuration,
-        TimeSpan breakDuration,
+        CircuitBreakerConfiguration configuration,
         Func<long>? timestampProvider = null,
         long? timestampFrequency = null,
         int notificationCapacity = BoundedLifecycleNotificationDispatcher.DefaultCapacity)
     {
-        if (minimumThroughput.HasValue)
-        {
-            ArgumentOutOfRangeException.ThrowIfLessThan(minimumThroughput.Value, 2);
-        }
+        ValidateConfiguration(
+            configuration.MinimumThroughput,
+            configuration.SamplingDuration,
+            configuration.FailureRatio);
 
-        if (samplingDuration.HasValue && samplingDuration.Value <= TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(samplingDuration));
-        }
-
-        if (failureRatio.HasValue && !minimumThroughput.HasValue)
-        {
-            throw new ArgumentException(
-                "Minimum throughput is required when failure ratio is configured.",
-                nameof(minimumThroughput));
-        }
-
-        if (failureRatio.HasValue && !samplingDuration.HasValue)
-        {
-            throw new ArgumentException(
-                "Sampling duration is required when failure ratio is configured.",
-                nameof(samplingDuration));
-        }
-
-        this.consecutiveThreshold = consecutiveThreshold;
-        this.failureRatio = failureRatio;
-        this.minimumThroughput = minimumThroughput;
-        this.samplingDuration = samplingDuration;
-        ratioSampler = failureRatio.HasValue
-            ? new BoundedRatioSampler(samplingDuration!.Value, timestampProvider, timestampFrequency)
+        consecutiveThreshold = configuration.ConsecutiveThreshold;
+        failureRatio = configuration.FailureRatio;
+        minimumThroughput = configuration.MinimumThroughput;
+        samplingDuration = configuration.SamplingDuration;
+        ratioSampler = configuration.FailureRatio.HasValue
+            ? new BoundedRatioSampler(configuration.SamplingDuration!.Value, timestampProvider, timestampFrequency)
             : null;
-        this.breakDuration = breakDuration;
+        breakDuration = configuration.BreakDuration;
 
         dispatcher = new BoundedLifecycleNotificationDispatcher(InvokeNotification, notificationCapacity);
     }
@@ -161,6 +138,36 @@ internal sealed class CircuitBreakerState
             admission.CurrentGeneration,
             admission.Reservation,
             token).ConfigureAwait(false);
+    }
+
+    private static void ValidateConfiguration(
+        int? minimumThroughput,
+        TimeSpan? samplingDuration,
+        double? failureRatio)
+    {
+        if (minimumThroughput.HasValue)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(minimumThroughput.Value, 2);
+        }
+
+        if (samplingDuration.HasValue && samplingDuration.Value <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(samplingDuration));
+        }
+
+        if (failureRatio.HasValue && !minimumThroughput.HasValue)
+        {
+            throw new ArgumentException(
+                "Minimum throughput is required when failure ratio is configured.",
+                nameof(minimumThroughput));
+        }
+
+        if (failureRatio.HasValue && !samplingDuration.HasValue)
+        {
+            throw new ArgumentException(
+                "Sampling duration is required when failure ratio is configured.",
+                nameof(samplingDuration));
+        }
     }
 
     private async Task<(

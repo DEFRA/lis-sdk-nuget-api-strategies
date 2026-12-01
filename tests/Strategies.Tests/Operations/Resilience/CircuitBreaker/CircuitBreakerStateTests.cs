@@ -682,18 +682,25 @@ public class CircuitBreakerStateTests
     public void Constructor_WhenRatioSettingsAreMissingOrInvalid_Throws()
     {
         // Arrange & Act & Assert
-        Should.Throw<ArgumentException>(() => CreateState(
+        var missingMinimumThroughput = Should.Throw<ArgumentException>(() => CreateState(failureRatio: 0.5));
+        missingMinimumThroughput.ParamName.ShouldBe("minimumThroughput");
+
+        var missingSamplingDuration = Should.Throw<ArgumentException>(() => CreateState(
             failureRatio: 0.5,
             minimumThroughput: 2));
+        missingSamplingDuration.ParamName.ShouldBe("samplingDuration");
 
-        Should.Throw<ArgumentException>(() => CreateState(
-            failureRatio: 0.5,
-            samplingDuration: TimeSpan.FromSeconds(30)));
-
-        Should.Throw<ArgumentOutOfRangeException>(() => CreateState(
+        var invalidMinimumThroughput = Should.Throw<ArgumentOutOfRangeException>(() => CreateState(
             failureRatio: 0.5,
             minimumThroughput: 1,
             samplingDuration: TimeSpan.FromSeconds(30)));
+        invalidMinimumThroughput.ParamName.ShouldBe("minimumThroughput.Value");
+
+        var invalidSamplingDuration = Should.Throw<ArgumentOutOfRangeException>(() => CreateState(
+            failureRatio: 0.5,
+            minimumThroughput: 2,
+            samplingDuration: TimeSpan.Zero));
+        invalidSamplingDuration.ParamName.ShouldBe("samplingDuration");
     }
 
     [Fact]
@@ -847,11 +854,12 @@ public class CircuitBreakerStateTests
         int notificationCapacity = BoundedLifecycleNotificationDispatcher.DefaultCapacity)
     {
         return new CircuitBreakerState(
-            consecutiveThreshold,
-            failureRatio,
-            minimumThroughput,
-            samplingDuration,
-            breakDuration ?? TimeSpan.FromHours(1),
+            new CircuitBreakerConfiguration(
+                consecutiveThreshold,
+                failureRatio,
+                minimumThroughput,
+                samplingDuration,
+                breakDuration ?? TimeSpan.FromHours(1)),
             notificationCapacity: notificationCapacity);
     }
 

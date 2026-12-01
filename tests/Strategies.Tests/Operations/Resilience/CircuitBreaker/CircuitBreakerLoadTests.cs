@@ -24,11 +24,12 @@ public class CircuitBreakerLoadTests
         const int intervalMilliseconds = 10;
 
         var state = new CircuitBreakerState(
-            consecutiveThreshold: null,
-            failureRatio: 1,
-            minimumThroughput: 1_000_000,
-            samplingDuration: TimeSpan.FromSeconds(30),
-            breakDuration: TimeSpan.FromSeconds(1));
+            new CircuitBreakerConfiguration(
+                ConsecutiveThreshold: null,
+                FailureRatio: 1,
+                MinimumThroughput: 1_000_000,
+                SamplingDuration: TimeSpan.FromSeconds(30),
+                BreakDuration: TimeSpan.FromSeconds(1)));
 
         var latencies = new double[workers * requestsPerWorker];
         var start = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);

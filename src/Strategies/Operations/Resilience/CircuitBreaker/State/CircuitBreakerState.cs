@@ -134,9 +134,7 @@ internal sealed class CircuitBreakerState
             isHandledException,
             isHandledResult,
             lifecycleCallbacks,
-            admission.ProbeReason,
-            admission.CurrentGeneration,
-            admission.Reservation,
+            admission,
             token).ConfigureAwait(false);
     }
 
@@ -170,12 +168,7 @@ internal sealed class CircuitBreakerState
         }
     }
 
-    private async Task<(
-        long CurrentGeneration,
-        string? ProbeReason,
-        BoundedLifecycleNotificationDispatcher.Reservation? Reservation,
-        bool Dispatch,
-        CircuitBreakerExecutionOutcome<TResult>? Rejection)> AdmitAsync<TResult>(
+    private async Task<Admission<TResult>> AdmitAsync<TResult>(
         CircuitBreakerLifecycleCallbacks lifecycleCallbacks,
         CancellationToken token)
     {
@@ -205,20 +198,30 @@ internal sealed class CircuitBreakerState
                 {
                     case CircuitStatus.HalfOpen:
                         // The caller that changed Open to HalfOpen owns the sole probe; all other callers are rejected.
-                        return (0, null, null, false, CircuitBreakerExecutionOutcome<TResult>.FromException(
-                            new BrokenCircuitException("The circuit is half-open.", TimeSpan.Zero),
+                        return new Admission<TResult>(
+                            0,
+                            null,
+                            null,
                             false,
-                            isCircuitRejection: true));
+                            CircuitBreakerExecutionOutcome<TResult>.FromException(
+                                new BrokenCircuitException("The circuit is half-open.", TimeSpan.Zero),
+                                false,
+                                isCircuitRejection: true));
                     case CircuitStatus.Open:
                     {
                         var elapsed = Stopwatch.GetElapsedTime(openedAt);
 
                         if (elapsed < breakDuration)
                         {
-                            return (0, null, null, false, CircuitBreakerExecutionOutcome<TResult>.FromException(
-                                new BrokenCircuitException("The circuit is open.", breakDuration - elapsed),
+                            return new Admission<TResult>(
+                                0,
+                                null,
+                                null,
                                 false,
-                                isCircuitRejection: true));
+                                CircuitBreakerExecutionOutcome<TResult>.FromException(
+                                    new BrokenCircuitException("The circuit is open.", breakDuration - elapsed),
+                                    false,
+                                    isCircuitRejection: true));
                         }
 
                         break;
@@ -271,7 +274,7 @@ internal sealed class CircuitBreakerState
             token.ThrowIfCancellationRequested();
         }
 
-        return (currentGeneration, probeReason, reservation, dispatch, null);
+        return new Admission<TResult>(currentGeneration, probeReason, reservation, dispatch, null);
     }
 
     private async Task<CircuitBreakerExecutionOutcome<TResult>> ExecuteActionAsync<TResult>(
@@ -279,9 +282,7 @@ internal sealed class CircuitBreakerState
         Func<Exception, CancellationToken, bool> isHandledException,
         Func<TResult, bool> isHandledResult,
         CircuitBreakerLifecycleCallbacks lifecycleCallbacks,
-        string? probeReason,
-        long currentGeneration,
-        BoundedLifecycleNotificationDispatcher.Reservation? reservation,
+        Admission<TResult> admission,
         CancellationToken token)
     {
         TResult result;
@@ -294,13 +295,25 @@ internal sealed class CircuitBreakerState
         {
             if (ex is OperationCanceledException && token.IsCancellationRequested)
             {
-                if (probeReason != null)
+                if (admission.ProbeReason != null)
                 {
-                    Complete(currentGeneration, probeReason, true, ex, reservation, lifecycleCallbacks);
+                    Complete(
+                        admission.CurrentGeneration,
+                        admission.ProbeReason,
+                        true,
+                        ex,
+                        admission.Reservation,
+                        lifecycleCallbacks);
                 }
                 else
                 {
-                    Complete(currentGeneration, probeReason, false, null, reservation, lifecycleCallbacks);
+                    Complete(
+                        admission.CurrentGeneration,
+                        admission.ProbeReason,
+                        false,
+                        null,
+                        admission.Reservation,
+                        lifecycleCallbacks);
                 }
 
                 return CircuitBreakerExecutionOutcome<TResult>.FromException(ex, false);
@@ -314,12 +327,24 @@ internal sealed class CircuitBreakerState
             }
             catch
             {
-                Complete(currentGeneration, probeReason, true, ex, reservation, lifecycleCallbacks);
+                Complete(
+                    admission.CurrentGeneration,
+                    admission.ProbeReason,
+                    true,
+                    ex,
+                    admission.Reservation,
+                    lifecycleCallbacks);
 
                 return CircuitBreakerExecutionOutcome<TResult>.FromException(ex, false);
             }
 
-            Complete(currentGeneration, probeReason, handled, ex, reservation, lifecycleCallbacks);
+            Complete(
+                admission.CurrentGeneration,
+                admission.ProbeReason,
+                handled,
+                ex,
+                admission.Reservation,
+                lifecycleCallbacks);
 
             return CircuitBreakerExecutionOutcome<TResult>.FromException(ex, handled);
         }
@@ -332,12 +357,24 @@ internal sealed class CircuitBreakerState
         }
         catch (Exception classifierException)
         {
-            Complete(currentGeneration, probeReason, true, classifierException, reservation, lifecycleCallbacks);
+            Complete(
+                admission.CurrentGeneration,
+                admission.ProbeReason,
+                true,
+                classifierException,
+                admission.Reservation,
+                lifecycleCallbacks);
 
             return CircuitBreakerExecutionOutcome<TResult>.FromException(classifierException, false);
         }
 
-        Complete(currentGeneration, probeReason, handledResult, null, reservation, lifecycleCallbacks);
+        Complete(
+            admission.CurrentGeneration,
+            admission.ProbeReason,
+            handledResult,
+            null,
+            admission.Reservation,
+            lifecycleCallbacks);
 
         return CircuitBreakerExecutionOutcome<TResult>.FromResult(result);
     }
@@ -514,6 +551,13 @@ internal sealed class CircuitBreakerState
 
         previous.TrySetResult(true);
     }
+
+    private readonly record struct Admission<TResult>(
+        long CurrentGeneration,
+        string? ProbeReason,
+        BoundedLifecycleNotificationDispatcher.Reservation? Reservation,
+        bool Dispatch,
+        CircuitBreakerExecutionOutcome<TResult>? Rejection);
 
     private sealed record CallbackFrame(CircuitBreakerState State, CallbackFrame? Parent);
 }

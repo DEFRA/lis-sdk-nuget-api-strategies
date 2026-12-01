@@ -12,12 +12,12 @@ internal sealed class BoundedLifecycleNotificationDispatcher
 
     private readonly Lock gate = new();
     private readonly Queue<Notification> notifications = new();
-    private readonly SemaphoreSlim openingCapacity = new(1, 1);
     private readonly Action<Action> invokeNotification;
     private readonly Action? onSaturated;
     private readonly int capacity;
     private bool dispatching;
     private bool saturationReported;
+    private bool openingCapacityInUse;
     private int availableCapacity;
     private TaskCompletionSource<bool> capacityChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -45,6 +45,7 @@ internal sealed class BoundedLifecycleNotificationDispatcher
         while (true)
         {
             Task capacitySignal;
+
             lock (gate)
             {
                 if (stateChanged.IsCompleted)
@@ -70,7 +71,12 @@ internal sealed class BoundedLifecycleNotificationDispatcher
     {
         lock (gate)
         {
-            var usesOpeningCapacity = preferOpeningCapacity && openingCapacity.Wait(0);
+            var usesOpeningCapacity = preferOpeningCapacity && !openingCapacityInUse;
+
+            if (usesOpeningCapacity)
+            {
+                openingCapacityInUse = true;
+            }
 
             if (!usesOpeningCapacity)
             {
@@ -118,7 +124,10 @@ internal sealed class BoundedLifecycleNotificationDispatcher
             {
                 if (notification.UsesOpeningCapacity)
                 {
-                    openingCapacity.Release();
+                    lock (gate)
+                    {
+                        openingCapacityInUse = false;
+                    }
                 }
                 else
                 {

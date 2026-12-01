@@ -17,6 +17,28 @@ using Xunit;
 
 public class CircuitBreakerStateTests
 {
+    private static readonly string[] OpenedHalfOpenedClosedNotifications =
+    [
+        "opened", "half-opened", "closed",
+    ];
+
+    private static readonly string[] OpenedHalfOpenedClosedOpenedNotifications =
+    [
+        "opened", "half-opened", "closed", "opened",
+    ];
+
+    private static readonly string[] OpenedHalfOpenedClosedOpenedHalfOpenedClosedNotifications =
+    [
+        "opened", "half-opened", "closed", "opened", "half-opened", "closed",
+    ];
+
+    private static readonly string[] OpenedNotification = ["opened"];
+
+    private static readonly string[] OrderedLifecycleNotifications =
+    [
+        "opened-started", "opened-finished", "half-opened", "closed",
+    ];
+
     [Fact]
     public async Task ExecuteAsync_WhenHealthy_AllowsMoreConcurrentCallsThanNotificationCapacity()
     {
@@ -88,6 +110,61 @@ public class CircuitBreakerStateTests
 
         // Assert
         (await other.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task LifecycleNotifications_WhenOpeningSlotIsContended_ReleasesItAfterCallbackFailure()
+    {
+        // Arrange
+        var stateChanged = NewCompletionSource<bool>();
+        var firstCallbackStarted = NewCompletionSource<bool>();
+        var releaseFirstCallback = NewCompletionSource<bool>();
+        var secondCallbackCompleted = NewCompletionSource<bool>();
+        var thirdCallbackCompleted = NewCompletionSource<bool>();
+        var dispatcher = new BoundedLifecycleNotificationDispatcher(callback => callback(), capacity: 3);
+
+        // Act
+        dispatcher.Enqueue(
+            () =>
+            {
+                firstCallbackStarted.SetResult(true);
+                releaseFirstCallback.Task.GetAwaiter().GetResult();
+                throw new InvalidOperationException("first callback failure");
+            },
+            reservation: null,
+            preferOpeningCapacity: true).ShouldBeTrue();
+
+        var dispatchTask = Task.Run(dispatcher.Dispatch, TestContext.Current.CancellationToken);
+
+        await firstCallbackStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        using var fallbackReservation = await dispatcher.ReserveAsync(1, stateChanged.Task, CancellationToken.None);
+        fallbackReservation.ShouldNotBeNull();
+
+        dispatcher.Enqueue(
+            () => secondCallbackCompleted.SetResult(true),
+            fallbackReservation,
+            preferOpeningCapacity: true).ShouldBeFalse();
+
+        releaseFirstCallback.SetResult(true);
+
+        await secondCallbackCompleted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        var shouldDispatch = dispatcher.Enqueue(
+            () => thirdCallbackCompleted.SetResult(true),
+            reservation: null,
+            preferOpeningCapacity: true);
+
+        if (shouldDispatch)
+        {
+            dispatcher.Dispatch();
+        }
+
+        await thirdCallbackCompleted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await dispatchTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        // Assert
+        thirdCallbackCompleted.Task.IsCompletedSuccessfully.ShouldBeTrue();
     }
 
     [Fact]
@@ -350,7 +427,7 @@ public class CircuitBreakerStateTests
         await Should.ThrowAsync<InvalidOperationException>(() => openingCall);
 
         // Assert
-        notifications.ShouldBe(new[] { "opened-started", "opened-finished", "half-opened", "closed" });
+        notifications.ShouldBe(OrderedLifecycleNotifications);
     }
 
     [Fact]
@@ -434,11 +511,11 @@ public class CircuitBreakerStateTests
 
         await Should.ThrowAsync<InvalidOperationException>(() => openingCall);
 
-        notifications.ShouldBe(new[] { "opened", "half-opened", "closed", "opened" });
+        notifications.ShouldBe(OpenedHalfOpenedClosedOpenedNotifications);
 
         (await ExecuteStateAsync(state, _ => Task.FromResult(3), CancellationToken.None)).ShouldBe(3);
 
-        notifications.ShouldBe(new[] { "opened", "half-opened", "closed", "opened", "half-opened", "closed" });
+        notifications.ShouldBe(OpenedHalfOpenedClosedOpenedHalfOpenedClosedNotifications);
     }
 
     [Fact]
@@ -476,11 +553,11 @@ public class CircuitBreakerStateTests
         // Assert
         reentrantException.ShouldBeOfType<InvalidOperationException>();
 
-        callbackOrder.ShouldBe(new[] { "opened" });
+        callbackOrder.ShouldBe(OpenedNotification);
 
         (await ExecuteStateAsync(state, _ => Task.FromResult(12), CancellationToken.None)).ShouldBe(12);
 
-        callbackOrder.ShouldBe(new[] { "opened", "half-opened", "closed" });
+        callbackOrder.ShouldBe(OpenedHalfOpenedClosedNotifications);
     }
 
     [Fact]

@@ -7,7 +7,10 @@ namespace Defra.Livestock.Sdk.Api.Strategies.Tests.Operations;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Context;
+using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions;
 using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Resilience.CircuitBreaker.Policies;
 using Defra.Livestock.Sdk.Api.Strategies.Operations;
 using Defra.Livestock.Sdk.Api.Strategies.Operations.Resilience.CircuitBreaker;
@@ -75,8 +78,13 @@ public sealed class CircuitBreakerStrategyFactoryTests : IDisposable
         Should.Throw<ArgumentOutOfRangeException>(() => factory.WithDefaultConsecutiveFailureThreshold(0));
         Should.Throw<ArgumentOutOfRangeException>(() => factory.WithDefaultFailureRatio(0));
         Should.Throw<ArgumentOutOfRangeException>(() => factory.WithDefaultFailureRatio(1.1));
+        Should.Throw<ArgumentOutOfRangeException>(() => factory.WithDefaultFailureRatio(double.NaN));
+        Should.Throw<ArgumentOutOfRangeException>(() => factory.WithDefaultFailureRatio(double.PositiveInfinity));
+        Should.Throw<ArgumentOutOfRangeException>(() => factory.WithDefaultFailureRatio(double.NegativeInfinity));
         Should.Throw<ArgumentOutOfRangeException>(() => factory.WithDefaultSamplingDuration(0));
         Should.Throw<ArgumentOutOfRangeException>(() => factory.WithDefaultMinimumThroughput(0));
+        Should.Throw<ArgumentOutOfRangeException>(() => factory.WithDefaultMinimumThroughput(1));
+        factory.WithDefaultMinimumThroughput(2).ShouldBe(factory);
         Should.Throw<ArgumentOutOfRangeException>(() => factory.WithDefaultDurationOfBreak(0));
         Should.Throw<ArgumentNullException>(() =>
             factory.WithDefaultHandledException((Func<Exception, bool>)null!));
@@ -233,7 +241,7 @@ public sealed class CircuitBreakerStrategyFactoryTests : IDisposable
     }
 
     [Fact]
-    public void BuildCircuitBreakerStrategy_WithoutTimingOptions_RetainsStrategyDefaults()
+    public void BuildCircuitBreakerStrategy_WithoutRatioDefaults_LeavesRatioOptionsUnconfigured()
     {
         // Arrange
         var factory = new CircuitBreakerStrategyFactory<TestService>(serviceProvider);
@@ -249,10 +257,94 @@ public sealed class CircuitBreakerStrategyFactoryTests : IDisposable
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
 
         typeof(CircuitBreakerStrategy<TestService>).GetProperty("SamplingDurationMs", flags)?.GetValue(cbStrategy)
-            .ShouldBe(30000);
+            .ShouldBeNull();
         typeof(CircuitBreakerStrategy<TestService>).GetProperty("DurationOfBreakMs", flags)?.GetValue(cbStrategy)
             .ShouldBe(30000);
         typeof(CircuitBreakerStrategy<TestService>).GetProperty("MinimumThroughput", flags)?.GetValue(cbStrategy)
-            .ShouldBe(2);
+            .ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task BuildCircuitBreakerStrategy_WithRatioDefaultWithoutSamplingDuration_ThrowsOnExecution()
+    {
+        // Arrange
+        var factory = new CircuitBreakerStrategyFactory<TestService>(serviceProvider);
+
+        factory
+            .WithDefaultLogger(logger)
+            .WithDefaultCircuitKey("factory-ratio-without-window")
+            .WithDefaultFailureRatio(0.5)
+            .WithDefaultMinimumThroughput(10);
+
+        var strategy = factory.BuildCircuitBreakerStrategy()
+            .WithCancellationToken(CancellationToken.None)
+            .WithAction(_ => Task.CompletedTask);
+
+        // Act
+        var exception = await Should.ThrowAsync<InvalidOperationException>(strategy.Execute);
+
+        // Assert
+        exception.Message.ShouldBe("Circuit breaker sampling duration is required for this operation");
+    }
+
+    [Fact]
+    public async Task BuildCircuitBreakerStrategy_WithConsecutiveAndRatioDefaults_UsesConsecutiveThreshold()
+    {
+        // Arrange
+        var factory = new CircuitBreakerStrategyFactory<TestService>(serviceProvider);
+
+        factory
+            .WithDefaultLogger(logger)
+            .WithDefaultCircuitKey("factory-combined-breakers")
+            .WithDefaultConsecutiveFailureThreshold(1)
+            .WithDefaultFailureRatio(1)
+            .WithDefaultSamplingDuration(30000)
+            .WithDefaultMinimumThroughput(1000)
+            .WithDefaultDurationOfBreak(5000)
+            .WithDefaultHandledException<TimeoutException>();
+
+        var strategy = factory.BuildCircuitBreakerStrategy()
+            .WithCancellationToken(CancellationToken.None)
+            .WithAction(_ => throw new TimeoutException("factory failure"));
+
+        // Act & Assert
+        await Should.ThrowAsync<TimeoutException>(strategy.Execute);
+        await Should.ThrowAsync<CircuitBreakerOpenException>(strategy.Execute);
+    }
+
+    [Fact]
+    public async Task BuildCircuitBreakerStrategy_WithTypicalThresholds_OpensAfterSuccessAndFiveFailures()
+    {
+        // Arrange
+        var factory = new CircuitBreakerStrategyFactory<TestService>(serviceProvider);
+
+        factory
+            .WithDefaultLogger(logger)
+            .WithDefaultCircuitKey("factory-combined-breakers")
+            .WithDefaultConsecutiveFailureThreshold(5)
+            .WithDefaultFailureRatio(0.5)
+            .WithDefaultSamplingDuration(30000)
+            .WithDefaultMinimumThroughput(1000)
+            .WithDefaultDurationOfBreak(5000)
+            .WithDefaultHandledException<TimeoutException>();
+
+        var calls = 0;
+
+        var strategy = factory.BuildCircuitBreakerStrategy()
+            .WithCancellationToken(CancellationToken.None)
+            .WithAction(_ => ++calls == 1 ? Task.CompletedTask : throw new TimeoutException("factory failure"));
+
+        // Act
+        await strategy.Execute();
+
+        for (var index = 0; index < 5; index++)
+        {
+            await Should.ThrowAsync<TimeoutException>(strategy.Execute);
+        }
+
+        // Assert
+        await Should.ThrowAsync<CircuitBreakerOpenException>(strategy.Execute);
+
+        calls.ShouldBe(6);
     }
 }

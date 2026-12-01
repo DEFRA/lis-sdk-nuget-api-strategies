@@ -32,6 +32,15 @@ public sealed partial class CircuitBreakerStrategy<TService>
     [LoggerMessage(LogLevel.Information, "Circuit breaker '{Tag}' entered half-open state")]
     static partial void LogCircuitHalfOpened(ILogger<TService> logger, string tag);
 
+    [LoggerMessage(LogLevel.Warning, "Circuit breaker lifecycle callback failed")]
+    static partial void LogLifecycleCallbackFailed(ILogger<TService> logger);
+
+    [LoggerMessage(LogLevel.Warning, "Circuit breaker lifecycle notification capacity is saturated")]
+    static partial void LogLifecycleSaturated(ILogger<TService> logger);
+
+    [LoggerMessage(LogLevel.Warning, "Circuit breaker shared configuration differs from its initial configuration")]
+    static partial void LogCircuitConfigurationConflict(ILogger<TService> logger);
+
     private void LogCircuitBreakerOpen(string circuitKey, Exception ex)
     {
         if (Logger != null && ActionDescription != null)

@@ -181,6 +181,8 @@ public class ResilienceOptions
     public string CircuitKey { get; set; } = "DefaultCircuit";
     public int ConsecutiveFailures { get; set; } = 3;
     public double FailureRatio { get; set; } = 0.5;
+    public int SamplingDurationMs { get; set; } = 30000;
+    public int MinimumThroughput { get; set; } = 10;
     public int BreakDurationSeconds { get; set; } = 30;
 }
 
@@ -197,6 +199,8 @@ services.AddCircuitBreakerStrategyFactory<PaymentIntegrationService, ResilienceO
             .WithDefaultCircuitKey(settings.CircuitKey)
             .WithDefaultConsecutiveFailureThreshold(settings.ConsecutiveFailures)
             .WithDefaultFailureRatio(settings.FailureRatio)
+            .WithDefaultSamplingDuration(settings.SamplingDurationMs)
+            .WithDefaultMinimumThroughput(settings.MinimumThroughput)
             .WithDefaultDurationOfBreak(settings.BreakDurationSeconds * 1000)
             .WithDefaultPolicy(policyFactory.CreateHttpPolicy());
     });
@@ -937,7 +941,7 @@ Extension methods extending `HttpClientException` (the abstract base class for `
 
 ### 4. Circuit Breaker Strategy (`ICircuitBreakerStrategyFactory<TService>`)
 
-The Circuit Breaker strategy builder and factory provide resilience protection for external calls (REST, SOAP, databases, message queues, third-party integrations) using Polly v8 resilience pipelines.
+The Circuit Breaker strategy builder and factory provide resilience protection for external calls (REST, SOAP, databases, message queues, third-party integrations).
 
 #### Registering and Injecting Circuit Breaker Strategy Factory
 
@@ -973,9 +977,11 @@ public class ExternalLivestockService
 
 #### Shared Circuit Breaker State & `WithDefaultCircuitKey`
 
-Circuit breaker resilience pipelines are managed through a singleton `ResiliencePipelineRegistry<string>` registered in DI, allowing circuit health and failure states to be **shared across requests and threads**.
+Circuit breaker state is associated with the singleton `ResiliencePipelineRegistry<string>` registered in DI, allowing circuit health and failure states to be **shared across requests and threads**. State is shared by registry instance and circuit key, regardless of action result type; the first strategy to initialize that registry/key supplies the shared thresholds and timings. Failures and handled results from any result type contribute to the same circuit. Each execution snapshots its own handled and excluded exception predicates, type-specific result predicates and lifecycle handlers; the strategy execution that causes a transition supplies the corresponding `OnBreak`, `OnHalfOpen` or `OnReset` callback. This remains true when a transition notification is queued behind another callback, and an absent handler does not fall back to another strategy's handler. Each execution uses the same exception classification for accounting and fallback. Exclusions take precedence. Predicates and captured objects must remain safe for the execution's lifetime; lifecycle callbacks may run after their triggering request has completed, so they must not capture request-scoped resources.
 
-> **Important**: Setting `WithDefaultCircuitKey(circuitKey)` on the factory assigns that key to all strategies produced by `BuildCircuitBreakerStrategy()`. This puts all subsequent operations created by that factory on the **exact same circuit breaker**. If the circuit trips due to failures in one operation or request, all other operations sharing that circuit key will immediately fast-fail (or execute their configured fallback) without hitting downstream dependencies.
+The circuit is managed by this SDK, not registered as a Polly pipeline, and is local to the current process: separate processes do not share health state. A conflicting later numeric configuration is ignored and produces at most one warning per shared circuit; delegate equivalence is not checked. Bound the number of distinct circuit keys and concurrent waiting requests in the application, as both affect total memory usage.
+
+> **Important**: Setting `WithDefaultCircuitKey(circuitKey)` on the factory assigns that key to all strategies produced by `BuildCircuitBreakerStrategy()`. Operations with that key share the circuit regardless of result type. If it trips, other operations sharing that circuit immediately fast-fail (or execute their configured fallback) without hitting downstream dependencies. Use different keys for operations that need independent circuit state.
 
 #### Factory Defaults for Circuit Breaker Strategies (`ICircuitBreakerStrategyFactory<TService>`)
 
@@ -983,8 +989,8 @@ The factory exposes the following methods to establish default options inherited
 - `WithDefaultCircuitKey(string circuitKey)` - Sets default circuit key identifier.
 - `WithDefaultConsecutiveFailureThreshold(int consecutiveFailureThreshold)` - Sets default consecutive failure count before tripping.
 - `WithDefaultFailureRatio(double failureRatio)` - Sets default failure ratio threshold (`0.001` to `1.0`).
-- `WithDefaultSamplingDuration(int samplingDurationMs)` - Sets default sampling time window in milliseconds (strategy defaults to `30,000` ms / 30s if omitted).
-- `WithDefaultMinimumThroughput(int minimumThroughput)` - Sets default minimum request count within sampling window (strategy defaults to `2` if omitted).
+- `WithDefaultSamplingDuration(int samplingDurationMs)` - Sets default sampling time window in milliseconds; required when a default failure ratio is configured.
+- `WithDefaultMinimumThroughput(int minimumThroughput)` - Sets default minimum request count within the sampling window; required when a default failure ratio is configured (minimum accepted value is `2`).
 - `WithDefaultDurationOfBreak(int durationOfBreakMs)` - Sets default duration in milliseconds the circuit remains open (strategy defaults to `30,000` ms / 30s if omitted).
 - `WithDefaultHandledException<TException>()` - Registers a default exception type treated as failure.
 - `WithDefaultHandledException(Func<Exception, bool> predicate)` - Registers a default custom exception predicate treated as failure.
@@ -1002,11 +1008,12 @@ The factory exposes the following methods to establish default options inherited
 
 When providing values to either the factory defaults or strategy builder methods, the following constraints apply:
 - **`ConsecutiveFailureThreshold`**: Minimum value is `1` failure (`ArgumentOutOfRangeException` thrown if `< 1`).
-- **`FailureRatio`**: Range must be between `0.001` (0.1%) and `1.0` (100%) (`ArgumentOutOfRangeException` thrown if outside this range).
-- **`SamplingDuration` (ms)**: Minimum value is `1` millisecond (`ArgumentOutOfRangeException` thrown if `< 1`). If omitted, defaults to `30,000` ms (30s).
-- **`MinimumThroughput`**: Minimum value is `1` request (`ArgumentOutOfRangeException` thrown if `< 1`). If omitted, defaults to `2`.
+- **`FailureRatio`**: Must be finite and between `0.001` (0.1%) and `1.0` (100%) (`ArgumentOutOfRangeException` thrown otherwise).
+- **`SamplingDuration` (ms)**: Minimum value is `1` millisecond (`ArgumentOutOfRangeException` thrown if `< 1`). It must be explicitly configured whenever a failure ratio is configured; it is optional for consecutive-only circuits.
+- **`MinimumThroughput`**: Minimum accepted value is `2` requests (`ArgumentOutOfRangeException` thrown if `< 2`). It must be explicitly configured whenever a failure ratio is configured; there is no implicit default.
 - **`DurationOfBreak` (ms)**: Minimum value is `1` millisecond (`ArgumentOutOfRangeException` thrown if `< 1`). If omitted, defaults to `30,000` ms (30s).
 - **Threshold Requirement**: At least one threshold must be configured (`WithConsecutiveFailureThreshold`, `WithFailureRatio`, or both). If neither is configured, `InvalidOperationException` is thrown upon execution.
+- **Ratio Configuration Requirement**: When `WithFailureRatio` is set, both `WithSamplingDuration` and `WithMinimumThroughput` must also be set (directly or through factory defaults); otherwise execution throws `InvalidOperationException`.
 - **Circuit Key & CancellationToken Requirement**: Both `CircuitKey` (non-empty string) and `CancellationToken` are mandatory for execution; omitting either throws `InvalidOperationException`.
 
 #### Circuit Breaker Strategy Fluent Methods (`ICircuitBreakerStrategy<TService>`)
@@ -1017,8 +1024,8 @@ Created via `_circuitBreakerFactory.BuildCircuitBreakerStrategy()`.
 - `WithCircuitKey(string circuitKey)` - Identifies the shared circuit breaker across operations. Also sets `TargetDescription` to `$"circuit-breaker-{circuitKey}"` and sets `ActionDescription` to `"Circuit Breaker Scoped Action"` if an action description has not already been provided.
 - `WithConsecutiveFailureThreshold(int consecutiveFailureThreshold)` - Sets consecutive failure threshold (min `1`).
 - `WithFailureRatio(double failureRatio)` - Sets failure ratio threshold (min `0.001`, max `1.0`).
-- `WithSamplingDuration(int samplingDurationMs)` - Sets sampling window in milliseconds (min `1`, defaults to `30,000` ms / 30s).
-- `WithMinimumThroughput(int minimumThroughput)` - Sets minimum throughput before failure ratio is evaluated (min `1`, defaults to `2`).
+- `WithSamplingDuration(int samplingDurationMs)` - Sets sampling window in milliseconds (min `1`; required when a failure ratio is configured).
+- `WithMinimumThroughput(int minimumThroughput)` - Sets minimum throughput before failure ratio is evaluated (min `2`; required when a failure ratio is configured).
 - `WithDurationOfBreak(int durationOfBreakMs)` - Sets break duration in milliseconds (min `1`, defaults to `30,000` ms / 30s).
 - `WithPolicy(ICircuitBreakerPolicy policy)` - Applies a reusable policy (e.g. `CircuitBreakerHttpPolicy` or custom policy) to configure handled and excluded rules on the strategy instance.
 - `WithHandledException<TException>()` - Specifies an exception type contributing to circuit failures.
@@ -1044,7 +1051,7 @@ Created via `_circuitBreakerFactory.BuildCircuitBreakerStrategy()`.
   - `UnauthorizedAccessException`
 - **Custom Excluded Exceptions**: Additional exceptions configured via `WithExcludedException` (or `WithDefaultExcludedException` on the factory) take strict precedence over handled exceptions. They **never contribute to opening the circuit breaker**, **bypass fallback handling**, and **propagate directly to the caller**.
 - **Automatic Caller Cancellation Exclusion**: When an operation throws `OperationCanceledException` (or `TaskCanceledException`) and cancellation was requested by the caller's `CancellationToken` (`cancellationToken.IsCancellationRequested == true`), the circuit breaker **automatically excludes** it. Caller cancellation is treated as an intentional abort rather than a downstream service failure. It **never counts as a failure**, **never contributes to tripping the circuit breaker**, and bypasses fallback logic to propagate the cancellation exception directly to the caller.
-- **Handled Exceptions Rethrown Without Fallback**: If an execution encounters a handled exception and **no fallback is configured** (`WithFallback` is omitted), the failure is recorded by Polly to update circuit statistics, logged as a warning, and the exception is **rethrown (`throw;`) directly to the caller**.
+- **Handled Exceptions Rethrown Without Fallback**: If an execution encounters a handled exception and **no fallback is configured** (`WithFallback` is omitted), the failure is recorded to update circuit statistics, logged as a warning, and the original exception is rethrown with its stack preserved. An exception thrown by the action itself is not treated as an open-circuit rejection merely because it is a `BrokenCircuitException`.
 - **Fallback Invocation**: When a fallback is provided, handled exceptions and open circuit rejections will invoke the fallback delegate and return its result rather than throwing.
 - **Circuit Breaker Open Exception (`CircuitBreakerOpenException`)**: When the circuit is `Open` and no fallback is configured, attempting execution fast-fails and throws `CircuitBreakerOpenException` with message `$"Circuit breaker '{CircuitKey}' is open. Requests are temporarily blocked."`, wrapping Polly's inner `BrokenCircuitException`.
 
@@ -1052,26 +1059,37 @@ Created via `_circuitBreakerFactory.BuildCircuitBreakerStrategy()`.
 The `On...` methods are **optional** lifecycle hooks for observability, metric emission, or alerting:
 - **`OnBreak(Action<Exception, TimeSpan> onBreakAction)`**: Invoked when the circuit trips from Closed or Half-Open to **Open**. Passes the triggering `Exception` and the `TimeSpan` break duration.
 - **`OnReset(Action onResetAction)`**: Invoked when the circuit successfully recovers and resets to **Closed** (healthy). Normal traffic resumes.
-- **`OnHalfOpen(Action onHalfOpenAction)`**: Invoked when the break duration expires and the circuit transitions to **Half-Open**. In this state, Polly allows a single trial probe call through to test downstream health while blocking concurrent requests.
+- **`OnHalfOpen(Action onHalfOpenAction)`**: Invoked when a call after the break duration transitions the circuit to **Half-Open**. A single trial probe call tests downstream health while concurrent requests are blocked.
+- Callbacks belong to the first configuration and may outlive the request that created it; their closures must not capture request-scoped resources. Callbacks run outside the circuit-state lock in transition order. Failures are logged without changing the action result or stopping later notifications.
+- Each circuit has bounded notification storage (16 regular slots and one reserved opening slot). Saturation applies backpressure to half-open admission rather than dropping committed transitions; a stalled callback can delay requests indefinitely. Notifications are retained in process memory, not durably across process termination. Caller cancellation after a transition does not discard its notification.
+- Direct execution of the same circuit from its lifecycle callback is rejected. Synchronously waiting inside a callback for indirect work that depends on the same circuit is unsupported and can deadlock.
 
-##### Multi-Circuit / Multi-Breaker Approach:
+#### Combined Thresholds:
 The builder supports combining **both** `WithConsecutiveFailureThreshold` and `WithFailureRatio` on the exact same strategy / circuit key:
-- When both thresholds are configured, the pipeline builds a **composite multi-circuit resilience pipeline** containing two distinct, independent circuit breakers:
-  - `{circuitKey}:consecutive` (consecutive failure count breaker)
-  - `{circuitKey}:ratio` (sliding window rate-based breaker)
-- **Independent State Machines**: Each breaker maintains its own counters, timers, and state transitions independently.
-- **Tripping Condition (OR Logic)**: The composite circuit trips if **either** breaker opens:
+- The single circuit tracks both a consecutive count and a rolling ratio, and logs the opening reason as `{circuitKey}:consecutive` or `{circuitKey}:ratio`.
+- **Tripping Condition (OR Logic)**: The circuit opens if **either** threshold is reached:
   - Trips immediately if severe sequential failures occur (e.g. 3 consecutive connection drops).
   - Trips if background error rate exceeds the configured ratio within the sampling duration (e.g. 40% failures across 50 requests over 60 seconds).
-- **Blocking & Protection**: As soon as either breaker is Open, execution is blocked and diverted to the fallback delegate (or throws `CircuitBreakerOpenException`), protecting the downstream service from overload.
+- **Blocking & Protection**: Once open, execution is blocked and diverted to the fallback delegate (or throws `CircuitBreakerOpenException`), protecting the downstream service from overload. A successful or unhandled half-open probe closes the circuit and clears both counters; a handled probe failure reopens it. Caller cancellation of a probe reopens the circuit without counting a downstream failure and propagates the cancellation. A probe that never completes prevents further probes: configure a downstream timeout and propagate its cancellation token.
+- **Sampling approximation**: The ratio window uses 128 time subdivisions and one overlapping oldest bucket (129 fixed counters). Samples in the oldest bucket may remain for up to one bucket width beyond the configured duration; this bounds the time approximation, not the numerical ratio error. Consecutive failures are counted exactly in serialized completion order. Already-admitted operations may finish after a transition; stale completions do not affect the new circuit generation.
 
 ##### Execution Methods:
 - `Execute()` - Executes a void / `Task` action within the circuit breaker.
 - `Execute<TResult>()` - Executes a result-returning `Task<TResult>` action within the circuit breaker.
 
-#### Understanding Circuit Breaker Evaluation: Consecutive Failures vs. Failure Ratio
+#### Repeatable Local Load Check
 
-The Circuit Breaker strategy supports two distinct resilience mechanisms that can be used individually or combined into a composite multi-breaker.
+Run the rate-controlled in-process check with:
+
+```powershell
+dotnet test tests\Strategies.Tests\Strategies.Tests.csproj --filter FullyQualifiedName~CircuitBreakerLoadTests --logger 'console;verbosity=detailed'
+```
+
+It uses eight concurrent workers targeting 800 operations/second for 10 seconds, and reports elapsed time, latency percentiles, managed memory and working set before and after the run. One Windows 10.0.26300, .NET 10.0.15, 12-CPU run completed 8,000 operations at 799.8/second: p50 0.027 ms, p95 0.090 ms, p99 0.163 ms; working set rose from 43.6 MB to 49.6 MB and managed memory changed from 1.71 MB to 0.76 MB. Measurements include the test harness and are affected by garbage collection and scheduling. This short in-process check does not exercise a real downstream service, sustained production traffic or stalled lifecycle callbacks and is not evidence of a memory bound across arbitrary keys or waiting requests.
+
+### Understanding Circuit Breaker Evaluation: Consecutive Failures vs. Failure Ratio
+
+The Circuit Breaker strategy supports two threshold conditions that can be used individually or combined in one circuit.
 
 ```
                                   ┌────────────────────────────────────────────────────────┐
@@ -1081,11 +1099,11 @@ The Circuit Breaker strategy supports two distinct resilience mechanisms that ca
                               ┌──────────────────────────────┴──────────────────────────────┐
                               ▼                                                             ▼
                  ┌─────────────────────────┐                                   ┌─────────────────────────┐
-                 │   Consecutive Breaker   │                                   │      Ratio Breaker      │
+                 │  Consecutive Threshold  │                                   │    Ratio Threshold      │
                  │   ({key}:consecutive)   │                                   │      ({key}:ratio)      │
                  └────────────┬────────────┘                                   └────────────┬────────────┘
                               │                                                             │
-                  Fails N times in a row?                                  ≥ MinimumThroughput in last 30s?
+                  Fails N times in a row?                              ≥ MinimumThroughput in configured window?
                               │                                                             │
                         ┌─────┴─────┐                                                 ┌─────┴─────┐
                        Yes          No                                               Yes          No
@@ -1103,7 +1121,7 @@ The Circuit Breaker strategy supports two distinct resilience mechanisms that ca
 ##### 1. Consecutive Failure Breaker (`WithConsecutiveFailureThreshold`)
 
 - **Purpose:** Protects against immediate, total downstream failures (e.g. network partition, crashed container, hard 500 error).
-- **Evaluation:** Counts purely sequential failures. Any successful execution immediately resets the consecutive failure counter back to `0`.
+- **Evaluation:** Counts consecutive handled failures in completion order. Any successful or unhandled outcome immediately resets the consecutive failure counter back to `0`; a threshold of `1` opens on the first handled failure.
 - **Sliding Window:** Does **not** use `SamplingDuration` or `MinimumThroughput`. It solely tracks the streak of failures in a row.
 
 ###### Scenario Example (`ConsecutiveFailureThreshold = 3`):
@@ -1120,8 +1138,8 @@ The Circuit Breaker strategy supports two distinct resilience mechanisms that ca
 ##### 2. Failure Ratio Breaker (`WithFailureRatio`, `WithSamplingDuration`, `WithMinimumThroughput`)
 
 - **Purpose:** Protects against high error rates or degraded service health, even when errors are interleaved with successes (e.g. 40% of database queries timing out under heavy load).
-- **Rolling Sampling Window (`SamplingDuration`):** Tracks all executions over a trailing, rolling time window (defaults to `30,000` ms / 30s). Executions older than 30 seconds age out and drop from the calculation.
-- **Minimum Throughput Gatekeeper (`MinimumThroughput`):** The minimum number of requests (successes + failures) that **must** occur within the rolling window before the failure ratio is evaluated. If throughput is below this number, the ratio breaker will **never trip**, preventing low-volume noise from opening the circuit.
+- **Rolling Sampling Window (`SamplingDuration`):** Tracks completed executions over the configured trailing window. A sampling duration must be explicitly configured whenever a failure ratio is configured; it has no implicit default. Sampling uses 129 fixed counters (128 subdivisions plus an overlapping oldest bucket), not one stored entry per execution. Samples in the oldest bucket may remain for up to one bucket width beyond the configured duration.
+- **Minimum Throughput Gatekeeper (`MinimumThroughput`):** The minimum number of requests (successes + failures) that **must** occur within the rolling window before the failure ratio is evaluated. A value of at least `2` must be explicitly configured whenever a failure ratio is configured; lower values are rejected. If throughput is below this number, the ratio condition will not open the circuit.
 - **Failure Ratio Threshold (`FailureRatio`):** The proportion of failures to total requests required to trip the circuit (e.g. `0.5` = 50%, `0.25` = 25%, `1.0` = 100%).
 
 ###### Scenario A: Low Volume / Below Minimum Throughput (`MinimumThroughput = 10`, `FailureRatio = 0.5` in 30s window)
@@ -1142,14 +1160,14 @@ The Circuit Breaker strategy supports two distinct resilience mechanisms that ca
 | **9** | ✅ Success | 9 | 4 | 44.4% | **Closed** | Throughput (9) < 10 |
 | **10** | ❌ Fail | 10 | 5 | **50%** | **OPEN** 🚨 | Throughput reached (10) and failure ratio ≥ 50% (5/10) |
 
-###### Scenario C: Rolling Recovery (Failures Aging Out)
-If no further calls are made for 30 seconds, all 10 calls drop out of the sliding window, resetting both throughput and failure counts to zero.
+##### Scenario C: Rolling Recovery (Failures Aging Out)
+After no further calls are made for the configured window plus at most one bucket width, the samples no longer contribute when the next call evaluates the ratio.
 
-##### 3. Composite Multi-Breaker & Common Configuration Pitfalls
+#### 3. Combined Thresholds & Common Configuration Pitfalls
 
 When both `WithConsecutiveFailureThreshold` and `WithFailureRatio` are supplied:
-- Polly registers two independent circuit breakers (`{key}:consecutive` and `{key}:ratio`).
-- If **either** breaker trips, requests are blocked.
+- The circuit evaluates both thresholds independently and logs the condition that opened it (`{key}:consecutive` or `{key}:ratio`).
+- If **either** threshold trips, requests are blocked.
 
 ###### ⚠️ Common Pitfall: Setting `MinimumThroughput` Too Low
 If you configure:
@@ -1324,7 +1342,7 @@ AnimalDto animal = await _circuitBreakerFactory.BuildCircuitBreakerStrategy()
     .Execute<AnimalDto>();
 ```
 
-##### 3. Multi-Breaker (Consecutive + Ratio-Based) without Fallback & Catching `CircuitBreakerOpenException`:
+#### 3. Combined Thresholds (Consecutive + Ratio-Based) without Fallback & Catching `CircuitBreakerOpenException`:
 ```csharp
 // Handled exceptions and open circuit rejections are rethrown to caller when WithFallback is omitted
 try

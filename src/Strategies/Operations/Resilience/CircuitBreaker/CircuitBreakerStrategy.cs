@@ -302,6 +302,7 @@ public sealed partial class CircuitBreakerStrategy<TService>
 
         var circuit = GetOrCreateCircuit(CircuitKey!);
         var ct = CancellationToken!.Value;
+        var lifecycleCallbacks = CreateLifecycleCallbacks(CircuitKey!);
 
         var handledExceptionPredicates = HandledExceptions.ToArray();
         var excludedExceptionPredicates = ExcludedExceptions.ToArray();
@@ -336,6 +337,7 @@ public sealed partial class CircuitBreakerStrategy<TService>
                 handledExceptionPredicates,
                 excludedExceptionPredicates),
             result => handledResultPredicates.Any(predicate => predicate(result)),
+            lifecycleCallbacks,
             ct);
 
         if (outcome.IsCircuitRejection)
@@ -438,10 +440,10 @@ public sealed partial class CircuitBreakerStrategy<TService>
             case Func<CancellationToken, Task<TResult>> typedAction:
                 return await typedAction(token);
             case Func<CancellationToken, Task<object?>> voidAction:
-                {
-                    var voidRes = await voidAction(token);
-                    return (TResult)voidRes!;
-                }
+            {
+                var voidRes = await voidAction(token);
+                return (TResult)voidRes!;
+            }
 
             default:
                 throw new InvalidOperationException(
@@ -467,10 +469,10 @@ public sealed partial class CircuitBreakerStrategy<TService>
             case Func<CancellationToken, Task<TResult>> typedFallback:
                 return await typedFallback(ct);
             case Func<CancellationToken, Task<object?>> voidFallback:
-                {
-                    var voidRes = await voidFallback(ct);
-                    return (TResult)voidRes!;
-                }
+            {
+                var voidRes = await voidFallback(ct);
+                return (TResult)voidRes!;
+            }
 
             default:
                 throw new InvalidOperationException(
@@ -488,17 +490,32 @@ public sealed partial class CircuitBreakerStrategy<TService>
             : null;
         var breakDuration = TimeSpan.FromMilliseconds(DurationOfBreakMs);
         var logger = Logger!;
-        var onBreakAction = OnBreakAction;
-        var onResetAction = OnResetAction;
-        var onHalfOpenAction = OnHalfOpenAction;
 
         var state = CircuitBreakerState.GetOrAdd(PipelineRegistry, key, () => new CircuitBreakerState(
             consecutiveThreshold,
             failureRatio,
             minimumThroughput,
             samplingDuration,
-            breakDuration,
-            (reason, exception, duration) =>
+            breakDuration));
+
+        if (state.TryReportConfigurationConflict(
+                consecutiveThreshold, failureRatio, minimumThroughput, samplingDuration, breakDuration))
+        {
+            LogCircuitConfigurationConflict(logger);
+        }
+
+        return state;
+    }
+
+    private CircuitBreakerLifecycleCallbacks CreateLifecycleCallbacks(string key)
+    {
+        var logger = Logger!;
+        var onBreakAction = OnBreakAction;
+        var onResetAction = OnResetAction;
+        var onHalfOpenAction = OnHalfOpenAction;
+
+        return new CircuitBreakerLifecycleCallbacks(
+            OnOpened: (reason, exception, duration) =>
             {
                 var tag = $"{key}:{reason}";
 
@@ -509,27 +526,19 @@ public sealed partial class CircuitBreakerStrategy<TService>
                     new InvalidOperationException($"Circuit breaker opened due to handled result outcome in '{tag}'."),
                     duration);
             },
-            reason =>
+            OnClosed: reason =>
             {
                 LogCircuitClosed(logger, $"{key}:{reason}");
 
                 onResetAction?.Invoke();
             },
-            reason =>
+            OnHalfOpened: reason =>
             {
                 LogCircuitHalfOpened(logger, $"{key}:{reason}");
 
                 onHalfOpenAction?.Invoke();
             },
-            onCallbackFailure: () => LogLifecycleCallbackFailed(logger),
-            onSaturated: () => LogLifecycleSaturated(logger)));
-
-        if (state.TryReportConfigurationConflict(
-                consecutiveThreshold, failureRatio, minimumThroughput, samplingDuration, breakDuration))
-        {
-            LogCircuitConfigurationConflict(logger);
-        }
-
-        return state;
+            OnCallbackFailure: () => LogLifecycleCallbackFailed(logger),
+            OnSaturated: () => LogLifecycleSaturated(logger));
     }
 }

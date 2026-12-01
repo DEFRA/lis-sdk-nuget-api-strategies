@@ -12,8 +12,7 @@ internal sealed class BoundedLifecycleNotificationDispatcher
 
     private readonly Lock gate = new();
     private readonly Queue<Notification> notifications = new();
-    private readonly Action<Action> invokeNotification;
-    private readonly Action? onSaturated;
+    private readonly Action<Action, Action?> invokeNotification;
     private readonly int capacity;
     private bool dispatching;
     private bool saturationReported;
@@ -22,8 +21,7 @@ internal sealed class BoundedLifecycleNotificationDispatcher
     private TaskCompletionSource<bool> capacityChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public BoundedLifecycleNotificationDispatcher(
-        Action<Action> invokeNotification,
-        Action? onSaturated = null,
+        Action<Action, Action?> invokeNotification,
         int capacity = DefaultCapacity)
     {
         if (capacity < 3)
@@ -33,11 +31,15 @@ internal sealed class BoundedLifecycleNotificationDispatcher
 
         this.capacity = capacity;
         this.invokeNotification = invokeNotification;
-        this.onSaturated = onSaturated;
+
         availableCapacity = capacity;
     }
 
-    public async Task<Reservation?> ReserveAsync(int count, Task stateChanged, CancellationToken token)
+    public async Task<Reservation?> ReserveAsync(
+        int count,
+        Task stateChanged,
+        CancellationToken token,
+        Action? onSaturated = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(count, capacity);
@@ -62,29 +64,34 @@ internal sealed class BoundedLifecycleNotificationDispatcher
                 capacitySignal = capacityChanged.Task;
             }
 
-            ReportSaturation();
+            ReportSaturation(onSaturated);
+
             await Task.WhenAny(capacitySignal, stateChanged).WaitAsync(token).ConfigureAwait(false);
         }
     }
 
-    public bool Enqueue(Action notification, Reservation? reservation, bool preferOpeningCapacity)
+    public bool Enqueue(
+        Action notification,
+        Reservation? reservation,
+        bool preferOpeningCapacity,
+        Action? onCallbackFailure = null)
     {
         lock (gate)
         {
             var usesOpeningCapacity = preferOpeningCapacity && !openingCapacityInUse;
 
-            if (usesOpeningCapacity)
+            switch (usesOpeningCapacity)
             {
-                openingCapacityInUse = true;
+                case true:
+                    openingCapacityInUse = true;
+                    break;
+                case false:
+                    (reservation ?? throw new InvalidOperationException("Notification capacity was not reserved."))
+                        .ConsumeSlot();
+                    break;
             }
 
-            if (!usesOpeningCapacity)
-            {
-                (reservation ?? throw new InvalidOperationException("Notification capacity was not reserved."))
-                    .ConsumeSlot();
-            }
-
-            notifications.Enqueue(new Notification(notification, usesOpeningCapacity));
+            notifications.Enqueue(new Notification(notification, onCallbackFailure, usesOpeningCapacity));
 
             if (dispatching)
             {
@@ -114,7 +121,7 @@ internal sealed class BoundedLifecycleNotificationDispatcher
 
             try
             {
-                invokeNotification(notification.Callback);
+                invokeNotification(notification.Callback, notification.OnCallbackFailure);
             }
             catch
             {
@@ -137,7 +144,7 @@ internal sealed class BoundedLifecycleNotificationDispatcher
         }
     }
 
-    private void ReportSaturation()
+    private void ReportSaturation(Action? onSaturated)
     {
         lock (gate)
         {
@@ -185,7 +192,7 @@ internal sealed class BoundedLifecycleNotificationDispatcher
         previous.TrySetResult(true);
     }
 
-    private readonly record struct Notification(Action Callback, bool UsesOpeningCapacity);
+    private readonly record struct Notification(Action Callback, Action? OnCallbackFailure, bool UsesOpeningCapacity);
 
     public sealed class Reservation : IDisposable
     {

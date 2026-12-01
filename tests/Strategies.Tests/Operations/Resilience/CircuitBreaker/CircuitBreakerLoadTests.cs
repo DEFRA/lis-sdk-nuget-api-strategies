@@ -28,10 +28,7 @@ public class CircuitBreakerLoadTests
             failureRatio: 1,
             minimumThroughput: 1_000_000,
             samplingDuration: TimeSpan.FromSeconds(30),
-            breakDuration: TimeSpan.FromSeconds(1),
-            onOpened: (_, _, _) => { },
-            onClosed: _ => { },
-            onHalfOpened: _ => { });
+            breakDuration: TimeSpan.FromSeconds(1));
 
         var latencies = new double[workers * requestsPerWorker];
         var start = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -64,6 +61,7 @@ public class CircuitBreakerLoadTests
                     },
                     (_, _) => true,
                     value => value % 10 == 0,
+                    CircuitBreakerLifecycleCallbacks.Empty,
                     CancellationToken.None);
 
                 result.IsCircuitRejection.ShouldBeFalse();

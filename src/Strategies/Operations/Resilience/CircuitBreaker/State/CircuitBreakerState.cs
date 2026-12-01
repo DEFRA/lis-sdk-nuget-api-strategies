@@ -19,16 +19,12 @@ internal sealed class CircuitBreakerState
 
     private readonly Lock gate = new();
     private readonly BoundedLifecycleNotificationDispatcher dispatcher;
-    private readonly Action? onCallbackFailure;
     private readonly int? consecutiveThreshold;
     private readonly double? failureRatio;
     private readonly int? minimumThroughput;
     private readonly BoundedRatioSampler? ratioSampler;
     private readonly TimeSpan? samplingDuration;
     private readonly TimeSpan breakDuration;
-    private readonly Action<string, Exception?, TimeSpan> onOpened;
-    private readonly Action<string> onClosed;
-    private readonly Action<string> onHalfOpened;
     private CircuitStatus status;
     private int consecutiveFailures;
     private long openedAt;
@@ -44,13 +40,8 @@ internal sealed class CircuitBreakerState
         int? minimumThroughput,
         TimeSpan? samplingDuration,
         TimeSpan breakDuration,
-        Action<string, Exception?, TimeSpan> onOpened,
-        Action<string> onClosed,
-        Action<string> onHalfOpened,
         Func<long>? timestampProvider = null,
         long? timestampFrequency = null,
-        Action? onCallbackFailure = null,
-        Action? onSaturated = null,
         int notificationCapacity = BoundedLifecycleNotificationDispatcher.DefaultCapacity)
     {
         if (minimumThroughput.HasValue)
@@ -85,12 +76,8 @@ internal sealed class CircuitBreakerState
             ? new BoundedRatioSampler(samplingDuration!.Value, timestampProvider, timestampFrequency)
             : null;
         this.breakDuration = breakDuration;
-        this.onOpened = onOpened;
-        this.onClosed = onClosed;
-        this.onHalfOpened = onHalfOpened;
-        this.onCallbackFailure = onCallbackFailure;
 
-        dispatcher = new BoundedLifecycleNotificationDispatcher(InvokeNotification, onSaturated, notificationCapacity);
+        dispatcher = new BoundedLifecycleNotificationDispatcher(InvokeNotification, notificationCapacity);
     }
 
     private enum CircuitStatus
@@ -132,6 +119,7 @@ internal sealed class CircuitBreakerState
         Func<CancellationToken, Task<TResult>> action,
         Func<Exception, CancellationToken, bool> isHandledException,
         Func<TResult, bool> isHandledResult,
+        CircuitBreakerLifecycleCallbacks lifecycleCallbacks,
         CancellationToken token)
     {
         for (var frame = ActiveCallback.Value; frame != null; frame = frame.Parent)
@@ -144,11 +132,44 @@ internal sealed class CircuitBreakerState
 
         token.ThrowIfCancellationRequested();
 
+        var admission = await AdmitAsync<TResult>(lifecycleCallbacks, token).ConfigureAwait(false);
+
+        if (admission.Rejection != null)
+        {
+            return admission.Rejection.Value;
+        }
+
+        using var reservation = admission.Reservation;
+
+        if (admission.Dispatch)
+        {
+            dispatcher.Dispatch();
+        }
+
+        return await ExecuteActionAsync(
+            action,
+            isHandledException,
+            isHandledResult,
+            lifecycleCallbacks,
+            admission.ProbeReason,
+            admission.CurrentGeneration,
+            admission.Reservation,
+            token).ConfigureAwait(false);
+    }
+
+    private async Task<(
+        long CurrentGeneration,
+        string? ProbeReason,
+        BoundedLifecycleNotificationDispatcher.Reservation? Reservation,
+        bool Dispatch,
+        CircuitBreakerExecutionOutcome<TResult>? Rejection)> AdmitAsync<TResult>(
+        CircuitBreakerLifecycleCallbacks lifecycleCallbacks,
+        CancellationToken token)
+    {
         long currentGeneration;
         string? probeReason;
         BoundedLifecycleNotificationDispatcher.Reservation? reservation;
         bool dispatch;
-
         while (true)
         {
             token.ThrowIfCancellationRequested();
@@ -170,19 +191,20 @@ internal sealed class CircuitBreakerState
                 switch (status)
                 {
                     case CircuitStatus.HalfOpen:
-                        return CircuitBreakerExecutionOutcome<TResult>.FromException(
+                        return (0, null, null, false, CircuitBreakerExecutionOutcome<TResult>.FromException(
                             new BrokenCircuitException("The circuit is half-open.", TimeSpan.Zero),
                             false,
-                            isCircuitRejection: true);
+                            isCircuitRejection: true));
                     case CircuitStatus.Open:
                     {
                         var elapsed = Stopwatch.GetElapsedTime(openedAt);
+
                         if (elapsed < breakDuration)
                         {
-                            return CircuitBreakerExecutionOutcome<TResult>.FromException(
+                            return (0, null, null, false, CircuitBreakerExecutionOutcome<TResult>.FromException(
                                 new BrokenCircuitException("The circuit is open.", breakDuration - elapsed),
                                 false,
-                                isCircuitRejection: true);
+                                isCircuitRejection: true));
                         }
 
                         break;
@@ -192,7 +214,11 @@ internal sealed class CircuitBreakerState
                 stateChangeSignal = stateChanged.Task;
             }
 
-            reservation = await dispatcher.ReserveAsync(3, stateChangeSignal, token).ConfigureAwait(false);
+            reservation = await dispatcher.ReserveAsync(
+                3,
+                stateChangeSignal,
+                token,
+                lifecycleCallbacks.OnSaturated).ConfigureAwait(false);
 
             if (reservation == null)
             {
@@ -206,11 +232,17 @@ internal sealed class CircuitBreakerState
                 {
                     status = CircuitStatus.HalfOpen;
                     generation++;
+
                     NotifyStateChanged();
+
                     probeReason = openReason!;
                     var reason = probeReason;
 
-                    dispatch = dispatcher.Enqueue(() => onHalfOpened(reason), reservation, false);
+                    dispatch = dispatcher.Enqueue(
+                        () => lifecycleCallbacks.OnHalfOpened?.Invoke(reason),
+                        reservation,
+                        false,
+                        lifecycleCallbacks.OnCallbackFailure);
 
                     currentGeneration = generation;
 
@@ -223,13 +255,19 @@ internal sealed class CircuitBreakerState
             token.ThrowIfCancellationRequested();
         }
 
-        using var admission = reservation;
+        return (currentGeneration, probeReason, reservation, dispatch, null);
+    }
 
-        if (dispatch)
-        {
-            dispatcher.Dispatch();
-        }
-
+    private async Task<CircuitBreakerExecutionOutcome<TResult>> ExecuteActionAsync<TResult>(
+        Func<CancellationToken, Task<TResult>> action,
+        Func<Exception, CancellationToken, bool> isHandledException,
+        Func<TResult, bool> isHandledResult,
+        CircuitBreakerLifecycleCallbacks lifecycleCallbacks,
+        string? probeReason,
+        long currentGeneration,
+        BoundedLifecycleNotificationDispatcher.Reservation? reservation,
+        CancellationToken token)
+    {
         TResult result;
 
         try
@@ -242,11 +280,11 @@ internal sealed class CircuitBreakerState
             {
                 if (probeReason != null)
                 {
-                    Complete(currentGeneration, probeReason, true, ex, reservation);
+                    Complete(currentGeneration, probeReason, true, ex, reservation, lifecycleCallbacks);
                 }
                 else
                 {
-                    Complete(currentGeneration, probeReason, false, null, reservation);
+                    Complete(currentGeneration, probeReason, false, null, reservation, lifecycleCallbacks);
                 }
 
                 return CircuitBreakerExecutionOutcome<TResult>.FromException(ex, false);
@@ -260,12 +298,12 @@ internal sealed class CircuitBreakerState
             }
             catch
             {
-                Complete(currentGeneration, probeReason, true, ex, reservation);
+                Complete(currentGeneration, probeReason, true, ex, reservation, lifecycleCallbacks);
 
                 return CircuitBreakerExecutionOutcome<TResult>.FromException(ex, false);
             }
 
-            Complete(currentGeneration, probeReason, handled, ex, reservation);
+            Complete(currentGeneration, probeReason, handled, ex, reservation, lifecycleCallbacks);
 
             return CircuitBreakerExecutionOutcome<TResult>.FromException(ex, handled);
         }
@@ -278,12 +316,12 @@ internal sealed class CircuitBreakerState
         }
         catch (Exception classifierException)
         {
-            Complete(currentGeneration, probeReason, true, classifierException, reservation);
+            Complete(currentGeneration, probeReason, true, classifierException, reservation, lifecycleCallbacks);
 
             return CircuitBreakerExecutionOutcome<TResult>.FromException(classifierException, false);
         }
 
-        Complete(currentGeneration, probeReason, handledResult, null, reservation);
+        Complete(currentGeneration, probeReason, handledResult, null, reservation, lifecycleCallbacks);
 
         return CircuitBreakerExecutionOutcome<TResult>.FromResult(result);
     }
@@ -293,7 +331,8 @@ internal sealed class CircuitBreakerState
         string? probeReason,
         bool handled,
         Exception? exception,
-        BoundedLifecycleNotificationDispatcher.Reservation? reservation)
+        BoundedLifecycleNotificationDispatcher.Reservation? reservation,
+        CircuitBreakerLifecycleCallbacks lifecycleCallbacks)
     {
         var dispatch = false;
 
@@ -304,63 +343,9 @@ internal sealed class CircuitBreakerState
                 return;
             }
 
-            if (probeReason != null)
-            {
-                if (handled)
-                {
-                    Open(probeReason);
-
-                    dispatch = dispatcher.Enqueue(
-                        () => onOpened(probeReason, exception, breakDuration), reservation, true);
-                }
-                else
-                {
-                    status = CircuitStatus.Closed;
-                    generation++;
-
-                    NotifyStateChanged();
-                    ClearSamples();
-
-                    dispatch = dispatcher.Enqueue(() => onClosed(probeReason), reservation, false);
-
-                    closedOpeningReservation = reservation!.TransferSlot();
-                }
-            }
-            else
-            {
-                if (consecutiveThreshold.HasValue)
-                {
-                    consecutiveFailures = handled ? consecutiveFailures + 1 : 0;
-                }
-
-                if (failureRatio.HasValue)
-                {
-                    ratioSampler!.Add(handled);
-                }
-
-                var opened = handled switch
-                {
-                    true when consecutiveThreshold.HasValue && consecutiveFailures >= consecutiveThreshold.Value =>
-                        "consecutive",
-                    true when failureRatio.HasValue && ratioSampler!.SampleCount >= minimumThroughput!.Value &&
-                              (double)ratioSampler.FailureCount / ratioSampler.SampleCount >= failureRatio.Value =>
-                        "ratio",
-                    _ => null,
-                };
-
-                if (opened != null)
-                {
-                    Open(opened);
-
-                    var openingReservation = closedOpeningReservation;
-                    closedOpeningReservation = null;
-
-                    dispatch = dispatcher.Enqueue(
-                        () => onOpened(opened, exception, breakDuration), openingReservation, true);
-
-                    openingReservation?.Dispose();
-                }
-            }
+            dispatch = probeReason != null
+                ? CompleteProbe(probeReason, handled, exception, reservation, lifecycleCallbacks)
+                : CompleteClosedOutcome(handled, exception, dispatch, lifecycleCallbacks);
         }
 
         reservation?.Dispose();
@@ -371,7 +356,91 @@ internal sealed class CircuitBreakerState
         }
     }
 
-    private void InvokeNotification(Action notification)
+    private bool CompleteClosedOutcome(
+        bool handled,
+        Exception? exception,
+        bool dispatch,
+        CircuitBreakerLifecycleCallbacks lifecycleCallbacks)
+    {
+        if (consecutiveThreshold.HasValue)
+        {
+            consecutiveFailures = handled ? consecutiveFailures + 1 : 0;
+        }
+
+        if (failureRatio.HasValue)
+        {
+            ratioSampler!.Add(handled);
+        }
+
+        var opened = handled switch
+        {
+            true when consecutiveThreshold.HasValue && consecutiveFailures >= consecutiveThreshold.Value =>
+                "consecutive",
+            true when failureRatio.HasValue && ratioSampler!.SampleCount >= minimumThroughput!.Value &&
+                      (double)ratioSampler.FailureCount / ratioSampler.SampleCount >= failureRatio.Value =>
+                "ratio",
+            _ => null,
+        };
+
+        if (opened != null)
+        {
+            Open(opened);
+
+            var openingReservation = closedOpeningReservation;
+            closedOpeningReservation = null;
+
+            dispatch = dispatcher.Enqueue(
+                () => lifecycleCallbacks.OnOpened?.Invoke(opened, exception, breakDuration),
+                openingReservation,
+                true,
+                lifecycleCallbacks.OnCallbackFailure);
+
+            openingReservation?.Dispose();
+        }
+
+        return dispatch;
+    }
+
+    private bool CompleteProbe(
+        string probeReason,
+        bool handled,
+        Exception? exception,
+        BoundedLifecycleNotificationDispatcher.Reservation? reservation,
+        CircuitBreakerLifecycleCallbacks lifecycleCallbacks)
+    {
+        bool dispatch;
+        if (handled)
+        {
+            Open(probeReason);
+
+            dispatch = dispatcher.Enqueue(
+                () => lifecycleCallbacks.OnOpened?.Invoke(probeReason, exception, breakDuration),
+                reservation,
+                true,
+                lifecycleCallbacks.OnCallbackFailure);
+        }
+        else
+        {
+            status = CircuitStatus.Closed;
+            generation++;
+
+            NotifyStateChanged();
+
+            ClearSamples();
+
+            dispatch = dispatcher.Enqueue(
+                () => lifecycleCallbacks.OnClosed?.Invoke(probeReason),
+                reservation,
+                false,
+                lifecycleCallbacks.OnCallbackFailure);
+
+            closedOpeningReservation = reservation!.TransferSlot();
+        }
+
+        return dispatch;
+    }
+
+    private void InvokeNotification(Action notification, Action? onCallbackFailure)
     {
         var previous = ActiveCallback.Value;
 
@@ -406,6 +475,7 @@ internal sealed class CircuitBreakerState
         generation++;
 
         NotifyStateChanged();
+
         ClearSamples();
     }
 

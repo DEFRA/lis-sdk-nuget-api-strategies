@@ -29,6 +29,13 @@ using Xunit;
 
 public sealed class CircuitBreakerStrategyTests : IDisposable
 {
+    private static readonly string[] OpeningStartedNotifications = ["opening-started"];
+
+    private static readonly string[] QueuedTransitionNotifications =
+    [
+        "opening-started", "opening-finished", "recovering-half-opened", "recovering-closed",
+    ];
+
     private readonly ResiliencePipelineRegistry<string> pipelineRegistry = new();
     private readonly ILogger<TestService> logger = Substitute.For<ILogger<TestService>>();
 
@@ -1520,6 +1527,116 @@ public sealed class CircuitBreakerStrategyTests : IDisposable
     }
 
     [Fact]
+    public async Task Execute_WhenSharedCircuitTransitionsAcrossStrategies_UsesTriggeringCallbacksInQueueOrder()
+    {
+        // Arrange
+        var notifications = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var openingCallbackStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseOpeningCallback = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var recoveryClosed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var initializer = CreateStrategy()
+            .WithCircuitKey("per-transition-callbacks-key")
+            .WithConsecutiveFailureThreshold(1)
+            .WithDurationOfBreak(1)
+            .OnBreak((_, _) => notifications.Enqueue("initializer-opened"))
+            .OnHalfOpen(() => notifications.Enqueue("initializer-half-opened"))
+            .OnReset(() => notifications.Enqueue("initializer-closed"))
+            .WithAction<string>(_ => Task.FromResult("initialized"));
+
+        var openingStrategy = CreateStrategy()
+            .WithCircuitKey("per-transition-callbacks-key")
+            .WithConsecutiveFailureThreshold(1)
+            .WithDurationOfBreak(1)
+            .OnBreak((_, _) =>
+            {
+                notifications.Enqueue("opening-started");
+                openingCallbackStarted.SetResult(true);
+                releaseOpeningCallback.Task.GetAwaiter().GetResult();
+                notifications.Enqueue("opening-finished");
+                throw new ApplicationException("notification callback failure");
+            })
+            .WithHandledException<HttpRequestException>()
+            .WithAction(_ => Task.FromException<int>(new HttpRequestException("downstream failure")));
+
+        var recoveringStrategy = CreateStrategy()
+            .WithCircuitKey("per-transition-callbacks-key")
+            .WithConsecutiveFailureThreshold(1)
+            .WithDurationOfBreak(1)
+            .OnHalfOpen(() => notifications.Enqueue("recovering-half-opened"))
+            .OnReset(() =>
+            {
+                notifications.Enqueue("recovering-closed");
+                recoveryClosed.SetResult(true);
+            })
+            .WithAction<string>(_ => Task.FromResult("recovered"));
+
+        (await initializer.Execute<string>()).ShouldBe("initialized");
+
+        // Act
+        var openingCall = Task.Run(openingStrategy.Execute<int>);
+        await openingCallbackStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        await Task.Delay(25, TestContext.Current.CancellationToken);
+
+        (await recoveringStrategy.Execute<string>()
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).ShouldBe("recovered");
+
+        notifications.ToArray().ShouldBe(OpeningStartedNotifications);
+
+        releaseOpeningCallback.SetResult(true);
+
+        await Should.ThrowAsync<HttpRequestException>(() => openingCall);
+        await recoveryClosed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        // Assert
+        notifications.ToArray().ShouldBe(QueuedTransitionNotifications);
+    }
+
+    [Fact]
+    public async Task Execute_WhenTransitioningStrategyHasNoHandlers_DoesNotUseInitializerHandlers()
+    {
+        // Arrange
+        var initializerBreaks = 0;
+        var initializerHalfOpens = 0;
+        var initializerResets = 0;
+
+        var initializer = CreateStrategy()
+            .WithCircuitKey("missing-transition-callbacks-key")
+            .WithConsecutiveFailureThreshold(1)
+            .WithDurationOfBreak(1)
+            .OnBreak((_, _) => initializerBreaks++)
+            .OnHalfOpen(() => initializerHalfOpens++)
+            .OnReset(() => initializerResets++)
+            .WithAction<string>(_ => Task.FromResult("initialized"));
+
+        var opener = CreateStrategy()
+            .WithCircuitKey("missing-transition-callbacks-key")
+            .WithConsecutiveFailureThreshold(1)
+            .WithDurationOfBreak(1)
+            .WithHandledException<HttpRequestException>()
+            .WithAction(_ => Task.FromException<int>(new HttpRequestException("failure")));
+
+        var probe = CreateStrategy()
+            .WithCircuitKey("missing-transition-callbacks-key")
+            .WithConsecutiveFailureThreshold(1)
+            .WithDurationOfBreak(1)
+            .WithAction<string>(_ => Task.FromResult("recovered"));
+
+        (await initializer.Execute<string>()).ShouldBe("initialized");
+
+        // Act
+        await Should.ThrowAsync<HttpRequestException>(opener.Execute<int>);
+        await Task.Delay(25, TestContext.Current.CancellationToken);
+        (await probe.Execute<string>()).ShouldBe("recovered");
+
+        // Assert
+        initializerBreaks.ShouldBe(0);
+        initializerHalfOpens.ShouldBe(0);
+        initializerResets.ShouldBe(0);
+    }
+
+    [Fact]
     public async Task Execute_WhenSharedCircuitHasConflictingConfiguration_ReportsConflictAndKeepsFirstThreshold()
     {
         // Arrange
@@ -1550,6 +1667,7 @@ public sealed class CircuitBreakerStrategyTests : IDisposable
     {
         // Arrange
         var predicateCalls = 0;
+
         var strategy = CreateStrategy()
             .WithCircuitKey("single-classification-key")
             .WithConsecutiveFailureThreshold(5)
@@ -1574,6 +1692,7 @@ public sealed class CircuitBreakerStrategyTests : IDisposable
     {
         // Arrange
         var actionException = new Polly.CircuitBreaker.BrokenCircuitException("action failure");
+
         var strategy = CreateStrategy()
             .WithCircuitKey("action-broken-circuit-key")
             .WithConsecutiveFailureThreshold(2)
@@ -1594,6 +1713,7 @@ public sealed class CircuitBreakerStrategyTests : IDisposable
     {
         // Arrange
         var fallbackCalled = false;
+
         var strategy = CreateStrategy()
             .WithCircuitKey("after-hook-isolation-key")
             .WithConsecutiveFailureThreshold(1)

@@ -83,15 +83,26 @@ public class CircuitBreakerStateTests
         var saturated = NewCompletionSource<bool>();
         var stateChanged = NewCompletionSource<bool>();
         var dispatcher = new BoundedLifecycleNotificationDispatcher(
-            callback => callback(),
-            () => saturated.TrySetResult(true),
+            (callback, _) => callback(),
             capacity: 3);
 
-        using var initial = await dispatcher.ReserveAsync(3, stateChanged.Task, CancellationToken.None);
+        using var initial = await dispatcher.ReserveAsync(
+            3,
+            stateChanged.Task,
+            CancellationToken.None,
+            () => saturated.TrySetResult(true));
 
         // Act
-        var first = dispatcher.ReserveAsync(3, stateChanged.Task, CancellationToken.None);
-        var second = dispatcher.ReserveAsync(3, stateChanged.Task, CancellationToken.None);
+        var first = dispatcher.ReserveAsync(
+            3,
+            stateChanged.Task,
+            CancellationToken.None,
+            () => saturated.TrySetResult(true));
+        var second = dispatcher.ReserveAsync(
+            3,
+            stateChanged.Task,
+            CancellationToken.None,
+            () => saturated.TrySetResult(true));
 
         await saturated.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
@@ -124,7 +135,7 @@ public class CircuitBreakerStateTests
         var releaseFirstCallback = NewCompletionSource<bool>();
         var secondCallbackCompleted = NewCompletionSource<bool>();
         var thirdCallbackCompleted = NewCompletionSource<bool>();
-        var dispatcher = new BoundedLifecycleNotificationDispatcher(callback => callback(), capacity: 3);
+        var dispatcher = new BoundedLifecycleNotificationDispatcher((callback, _) => callback(), capacity: 3);
 
         // Act
         dispatcher.Enqueue(
@@ -259,9 +270,7 @@ public class CircuitBreakerStateTests
 
         var state = CreateState(
             consecutiveThreshold: 1,
-            breakDuration: TimeSpan.Zero,
-            onClosed: _ => closedCalls++,
-            onHalfOpened: _ => halfOpenCalls++);
+            breakDuration: TimeSpan.Zero);
 
         await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(state));
 
@@ -276,7 +285,10 @@ public class CircuitBreakerStateTests
                 await releaseProbe.Task;
                 return 9;
             },
-            CancellationToken.None);
+            CancellationToken.None,
+            lifecycleCallbacks: CreateLifecycleCallbacks(
+                onClosed: _ => closedCalls++,
+                onHalfOpened: _ => halfOpenCalls++));
 
         await probeStarted.Task;
 
@@ -305,11 +317,11 @@ public class CircuitBreakerStateTests
 
         var state = CreateState(
             consecutiveThreshold: 1,
-            breakDuration: TimeSpan.Zero,
-            onOpened: (_, _, _) => openedCalls++,
-            onHalfOpened: _ => halfOpenedCalls++);
+            breakDuration: TimeSpan.Zero);
 
-        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(state));
+        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(
+            state,
+            CreateLifecycleCallbacks(onOpened: (_, _, _) => openedCalls++)));
 
         using var cancellationSource = new CancellationTokenSource();
 
@@ -323,7 +335,10 @@ public class CircuitBreakerStateTests
                 await Task.Delay(Timeout.Infinite, token);
                 return 1;
             },
-            cancellationSource.Token);
+            cancellationSource.Token,
+            lifecycleCallbacks: CreateLifecycleCallbacks(
+                onOpened: (_, _, _) => openedCalls++,
+                onHalfOpened: _ => halfOpenedCalls++));
 
         await probeStarted.Task;
 
@@ -337,7 +352,11 @@ public class CircuitBreakerStateTests
 
         halfOpenedCalls.ShouldBe(1);
 
-        (await ExecuteStateAsync(state, _ => Task.FromResult(2), CancellationToken.None)).ShouldBe(2);
+        (await ExecuteStateAsync(
+            state,
+            _ => Task.FromResult(2),
+            CancellationToken.None,
+            lifecycleCallbacks: CreateLifecycleCallbacks(onHalfOpened: _ => halfOpenedCalls++))).ShouldBe(2);
 
         halfOpenedCalls.ShouldBe(2);
     }
@@ -352,17 +371,26 @@ public class CircuitBreakerStateTests
 
         var state = CreateState(
             consecutiveThreshold: 1,
-            breakDuration: TimeSpan.Zero,
-            onOpened: (_, _, _) => openedCalls++,
-            onClosed: _ => closedCalls++,
-            onHalfOpened: _ => halfOpenCalls++);
+            breakDuration: TimeSpan.Zero);
 
-        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(state));
+        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(
+            state,
+            CreateLifecycleCallbacks(onOpened: (_, _, _) => openedCalls++)));
 
         // Act
-        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(state));
+        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(
+            state,
+            CreateLifecycleCallbacks(
+                onOpened: (_, _, _) => openedCalls++,
+                onHalfOpened: _ => halfOpenCalls++)));
 
-        (await ExecuteStateAsync(state, _ => Task.FromResult(3), CancellationToken.None)).ShouldBe(3);
+        (await ExecuteStateAsync(
+            state,
+            _ => Task.FromResult(3),
+            CancellationToken.None,
+            lifecycleCallbacks: CreateLifecycleCallbacks(
+                onClosed: _ => closedCalls++,
+                onHalfOpened: _ => halfOpenCalls++))).ShouldBe(3);
 
         // Assert
         openedCalls.ShouldBe(2);
@@ -376,17 +404,22 @@ public class CircuitBreakerStateTests
         // Arrange
         var failuresReported = 0;
 
-        var state = CreateState(
-            consecutiveThreshold: 1,
-            breakDuration: TimeSpan.Zero,
-            onOpened: (_, _, _) => throw new ApplicationException("open callback"),
-            onClosed: _ => throw new ApplicationException("close callback"),
-            onHalfOpened: _ => throw new ApplicationException("half-open callback"),
-            onCallbackFailure: () => failuresReported++);
+        var state = CreateState(consecutiveThreshold: 1, breakDuration: TimeSpan.Zero);
 
         // Act / Assert
-        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(state));
-        (await ExecuteStateAsync(state, _ => Task.FromResult(5), CancellationToken.None)).ShouldBe(5);
+        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(
+            state,
+            CreateLifecycleCallbacks(
+                onOpened: (_, _, _) => throw new ApplicationException("open callback"),
+                onCallbackFailure: () => failuresReported++)));
+        (await ExecuteStateAsync(
+            state,
+            _ => Task.FromResult(5),
+            CancellationToken.None,
+            lifecycleCallbacks: CreateLifecycleCallbacks(
+                onClosed: _ => throw new ApplicationException("close callback"),
+                onHalfOpened: _ => throw new ApplicationException("half-open callback"),
+                onCallbackFailure: () => failuresReported++))).ShouldBe(5);
         (await ExecuteStateAsync(state, _ => Task.FromResult(6), CancellationToken.None)).ShouldBe(6);
 
         failuresReported.ShouldBe(3);
@@ -402,7 +435,8 @@ public class CircuitBreakerStateTests
 
         var state = CreateState(
             consecutiveThreshold: 1,
-            breakDuration: TimeSpan.Zero,
+            breakDuration: TimeSpan.Zero);
+        var callbacks = CreateLifecycleCallbacks(
             onOpened: (_, _, _) =>
             {
                 notifications.Add("opened-started");
@@ -413,13 +447,17 @@ public class CircuitBreakerStateTests
             onClosed: _ => notifications.Add("closed"),
             onHalfOpened: _ => notifications.Add("half-opened"));
 
-        var openingCall = Task.Run(() => ExecuteFailure(state));
+        var openingCall = Task.Run(() => ExecuteFailure(state, callbacks));
         await openedCallbackStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         try
         {
             // Act
-            (await ExecuteStateAsync(state, _ => Task.FromResult(11), TestContext.Current.CancellationToken)
+            (await ExecuteStateAsync(
+                    state,
+                    _ => Task.FromResult(11),
+                    TestContext.Current.CancellationToken,
+                    lifecycleCallbacks: callbacks)
                 .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).ShouldBe(11);
         }
         finally
@@ -446,11 +484,8 @@ public class CircuitBreakerStateTests
 
         var opened = 0;
 
-        var state = CreateState(
-            consecutiveThreshold: 1,
-            breakDuration: TimeSpan.Zero,
-            notificationCapacity: 3,
-            onSaturated: () => saturated.TrySetResult(true),
+        var state = CreateState(consecutiveThreshold: 1, breakDuration: TimeSpan.Zero, notificationCapacity: 3);
+        var callbacks = CreateLifecycleCallbacks(
             onOpened: (_, _, _) =>
             {
                 notifications.Add("opened");
@@ -461,7 +496,8 @@ public class CircuitBreakerStateTests
                 }
             },
             onHalfOpened: _ => notifications.Add("half-opened"),
-            onClosed: _ => notifications.Add("closed"));
+            onClosed: _ => notifications.Add("closed"),
+            onSaturated: () => saturated.TrySetResult(true));
 
         // Act & Assert
 
@@ -470,16 +506,21 @@ public class CircuitBreakerStateTests
         var openingCall = Task.Run(() => ExecuteStateAsync(
             state,
             _ => Task.FromException<int>(new InvalidOperationException("handled failure")),
-            triggeringCancellation.Token));
+            triggeringCancellation.Token,
+            lifecycleCallbacks: callbacks));
 
         await callbackStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         try
         {
-            (await ExecuteStateAsync(state, _ => Task.FromResult(1), CancellationToken.None)
+            (await ExecuteStateAsync(
+                    state,
+                    _ => Task.FromResult(1),
+                    CancellationToken.None,
+                    lifecycleCallbacks: callbacks)
                 .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).ShouldBe(1);
 
-            await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(state)
+            await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(state, callbacks)
                 .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
             using var cancellation = new CancellationTokenSource();
@@ -493,7 +534,8 @@ public class CircuitBreakerStateTests
                     actionCalled = true;
                     return Task.FromResult(2);
                 },
-                cancellation.Token);
+                cancellation.Token,
+                lifecycleCallbacks: callbacks);
 
             await saturated.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
@@ -516,7 +558,8 @@ public class CircuitBreakerStateTests
 
         notifications.ShouldBe(OpenedHalfOpenedClosedOpenedNotifications);
 
-        (await ExecuteStateAsync(state, _ => Task.FromResult(3), CancellationToken.None)).ShouldBe(3);
+        (await ExecuteStateAsync(state, _ => Task.FromResult(3), CancellationToken.None, lifecycleCallbacks: callbacks))
+            .ShouldBe(3);
 
         notifications.ShouldBe(OpenedHalfOpenedClosedOpenedHalfOpenedClosedNotifications);
     }
@@ -525,20 +568,21 @@ public class CircuitBreakerStateTests
     public async Task ExecuteAsync_WhenLifecycleCallbackReentersState_RejectsReentry()
     {
         // Arrange
+        // ReSharper disable once RedundantAssignment
         CircuitBreakerState? state = null;
         var callbackOrder = new List<string>();
         Exception? reentrantException = null;
 
-        state = CreateState(
-            consecutiveThreshold: 1,
-            breakDuration: TimeSpan.Zero,
+        state = CreateState(consecutiveThreshold: 1, breakDuration: TimeSpan.Zero);
+
+        var callbacks = CreateLifecycleCallbacks(
             onOpened: (_, _, _) =>
             {
                 callbackOrder.Add("opened");
                 try
                 {
                     // ReSharper disable once AccessToModifiedClosure
-                    ExecuteStateAsync(state!, _ => Task.FromResult(12), CancellationToken.None)
+                    ExecuteStateAsync(state, _ => Task.FromResult(12), CancellationToken.None)
                         .GetAwaiter()
                         .GetResult();
                 }
@@ -551,14 +595,18 @@ public class CircuitBreakerStateTests
             onHalfOpened: _ => callbackOrder.Add("half-opened"));
 
         // Act
-        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(state));
+        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(state, callbacks));
 
         // Assert
         reentrantException.ShouldBeOfType<InvalidOperationException>();
 
         callbackOrder.ShouldBe(OpenedNotification);
 
-        (await ExecuteStateAsync(state, _ => Task.FromResult(12), CancellationToken.None)).ShouldBe(12);
+        (await ExecuteStateAsync(
+            state,
+            _ => Task.FromResult(12),
+            CancellationToken.None,
+            lifecycleCallbacks: callbacks)).ShouldBe(12);
 
         callbackOrder.ShouldBe(OpenedHalfOpenedClosedNotifications);
     }
@@ -570,12 +618,11 @@ public class CircuitBreakerStateTests
         var classifierCalls = 0;
         var openedCalls = 0;
 
-        var state = CreateState(
-            consecutiveThreshold: 1,
-            breakDuration: TimeSpan.Zero,
-            onOpened: (_, _, _) => openedCalls++);
+        var state = CreateState(consecutiveThreshold: 1, breakDuration: TimeSpan.Zero);
 
-        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(state));
+        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(
+            state,
+            CreateLifecycleCallbacks(onOpened: (_, _, _) => openedCalls++)));
 
         // Act
         await Should.ThrowAsync<ApplicationException>(() =>
@@ -585,7 +632,8 @@ public class CircuitBreakerStateTests
                 CancellationToken.None,
                 isHandledResult: _ => Interlocked.Increment(ref classifierCalls) == 1
                     ? throw new ApplicationException("result classifier")
-                    : false));
+                    : false,
+                lifecycleCallbacks: CreateLifecycleCallbacks(onOpened: (_, _, _) => openedCalls++)));
 
         // Assert
         openedCalls.ShouldBe(2);
@@ -657,16 +705,19 @@ public class CircuitBreakerStateTests
         var state = CreateState(
             failureRatio: 1,
             minimumThroughput: 2,
-            samplingDuration: TimeSpan.FromSeconds(30),
-            onOpened: (reason, _, _) => openReason = reason);
+            samplingDuration: TimeSpan.FromSeconds(30));
 
         // Act
-        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(state));
+        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(
+            state,
+            CreateLifecycleCallbacks(onOpened: (reason, _, _) => openReason = reason)));
 
         // Assert
         openReason.ShouldBeNull();
 
-        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(state));
+        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(
+            state,
+            CreateLifecycleCallbacks(onOpened: (reason, _, _) => openReason = reason)));
 
         openReason.ShouldBe("ratio");
 
@@ -683,18 +734,22 @@ public class CircuitBreakerStateTests
         var state = CreateState(
             failureRatio: 0.5,
             minimumThroughput: 4,
-            samplingDuration: TimeSpan.FromSeconds(30),
-            onOpened: (reason, _, _) => openReason = reason);
+            samplingDuration: TimeSpan.FromSeconds(30));
 
         // Act
-        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(state));
+        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(
+            state,
+            CreateLifecycleCallbacks(onOpened: (reason, _, _) => openReason = reason)));
+
         (await ExecuteStateAsync(state, _ => Task.FromResult(1), CancellationToken.None)).ShouldBe(1);
         (await ExecuteStateAsync(state, _ => Task.FromResult(2), CancellationToken.None)).ShouldBe(2);
 
         // Assert
         openReason.ShouldBeNull();
 
-        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(state));
+        await Should.ThrowAsync<InvalidOperationException>(() => ExecuteFailure(
+            state,
+            CreateLifecycleCallbacks(onOpened: (reason, _, _) => openReason = reason)));
 
         openReason.ShouldBe("ratio");
 
@@ -749,12 +804,15 @@ public class CircuitBreakerStateTests
             .ShouldNotBeSameAs(states[0]);
     }
 
-    private static Task<int> ExecuteFailure(CircuitBreakerState state)
+    private static Task<int> ExecuteFailure(
+        CircuitBreakerState state,
+        CircuitBreakerLifecycleCallbacks? lifecycleCallbacks = null)
     {
         return ExecuteStateAsync(
             state,
             _ => Task.FromException<int>(new InvalidOperationException("handled failure")),
-            CancellationToken.None);
+            CancellationToken.None,
+            lifecycleCallbacks: lifecycleCallbacks);
     }
 
     private static async Task<TResult> ExecuteStateAsync<TResult>(
@@ -762,12 +820,14 @@ public class CircuitBreakerStateTests
         Func<CancellationToken, Task<TResult>> action,
         CancellationToken token,
         Func<Exception, CancellationToken, bool>? isHandledException = null,
-        Func<TResult, bool>? isHandledResult = null)
+        Func<TResult, bool>? isHandledResult = null,
+        CircuitBreakerLifecycleCallbacks? lifecycleCallbacks = null)
     {
         var outcome = await state.ExecuteAsync(
             action,
             isHandledException ?? ((_, _) => true),
             isHandledResult ?? (_ => false),
+            lifecycleCallbacks ?? CircuitBreakerLifecycleCallbacks.Empty,
             token);
 
         return outcome.GetResultOrThrow();
@@ -784,11 +844,6 @@ public class CircuitBreakerStateTests
         int? minimumThroughput = null,
         TimeSpan? samplingDuration = null,
         TimeSpan? breakDuration = null,
-        Action<string, Exception?, TimeSpan>? onOpened = null,
-        Action<string>? onClosed = null,
-        Action<string>? onHalfOpened = null,
-        Action? onCallbackFailure = null,
-        Action? onSaturated = null,
         int notificationCapacity = BoundedLifecycleNotificationDispatcher.DefaultCapacity)
     {
         return new CircuitBreakerState(
@@ -797,11 +852,21 @@ public class CircuitBreakerStateTests
             minimumThroughput,
             samplingDuration,
             breakDuration ?? TimeSpan.FromHours(1),
-            onOpened ?? ((_, _, _) => { }),
-            onClosed ?? (_ => { }),
-            onHalfOpened ?? (_ => { }),
-            onCallbackFailure: onCallbackFailure,
-            onSaturated: onSaturated,
             notificationCapacity: notificationCapacity);
+    }
+
+    private static CircuitBreakerLifecycleCallbacks CreateLifecycleCallbacks(
+        Action<string, Exception?, TimeSpan>? onOpened = null,
+        Action<string>? onClosed = null,
+        Action<string>? onHalfOpened = null,
+        Action? onCallbackFailure = null,
+        Action? onSaturated = null)
+    {
+        return new CircuitBreakerLifecycleCallbacks(
+            onOpened,
+            onClosed,
+            onHalfOpened,
+            onCallbackFailure,
+            onSaturated);
     }
 }

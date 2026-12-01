@@ -95,6 +95,9 @@ public class CircuitBreakerStateTests
 
         await saturated.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
+        // ReSharper disable once DisposeOnUsingVariable
+        initial!.Dispose();
+
         var winnerTask = await Task.WhenAny(first, second).WaitAsync(
             TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 

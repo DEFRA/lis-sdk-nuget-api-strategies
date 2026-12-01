@@ -12,11 +12,14 @@ using Polly.Registry;
 
 internal sealed class CircuitBreakerState
 {
+    // Keep circuits isolated by registry instance and key, while allowing short-lived strategies to share the same state.
     private static readonly ConditionalWeakTable<ResiliencePipelineRegistry<string>,
         ConcurrentDictionary<string, Lazy<CircuitBreakerState>>> States = new();
 
     private static readonly AsyncLocal<CallbackFrame?> ActiveCallback = new();
 
+    // All status, generation, and counter changes are serialized here; user actions and lifecycle callbacks run outside
+    // this lock.
     private readonly Lock gate = new();
     private readonly BoundedLifecycleNotificationDispatcher dispatcher;
     private readonly int? consecutiveThreshold;
@@ -92,6 +95,8 @@ internal sealed class CircuitBreakerState
         string key,
         Func<CircuitBreakerState> create)
     {
+        // Lazy initialization ensures concurrent callers use the configuration of the single state stored for this
+        // registry/key.
         var states = States.GetValue(
             registry,
             _ => new ConcurrentDictionary<string, Lazy<CircuitBreakerState>>());
@@ -122,6 +127,7 @@ internal sealed class CircuitBreakerState
         CircuitBreakerLifecycleCallbacks lifecycleCallbacks,
         CancellationToken token)
     {
+        // Reject direct callback re-entry before it can wait on notification capacity held by that callback.
         for (var frame = ActiveCallback.Value; frame != null; frame = frame.Parent)
         {
             if (ReferenceEquals(frame.State, this))
@@ -191,6 +197,7 @@ internal sealed class CircuitBreakerState
                 switch (status)
                 {
                     case CircuitStatus.HalfOpen:
+                        // The caller that changed Open to HalfOpen owns the sole probe; all other callers are rejected.
                         return (0, null, null, false, CircuitBreakerExecutionOutcome<TResult>.FromException(
                             new BrokenCircuitException("The circuit is half-open.", TimeSpan.Zero),
                             false,
@@ -214,6 +221,7 @@ internal sealed class CircuitBreakerState
                 stateChangeSignal = stateChanged.Task;
             }
 
+            // A probe reserves its half-open notification, its outcome notification, and a slot to carry forward if it closes.
             reservation = await dispatcher.ReserveAsync(
                 3,
                 stateChangeSignal,
@@ -227,6 +235,7 @@ internal sealed class CircuitBreakerState
 
             lock (gate)
             {
+                // Capacity waits happen outside the state lock, so recheck the state before committing probe admission.
                 if (!token.IsCancellationRequested && status == CircuitStatus.Open &&
                     Stopwatch.GetElapsedTime(openedAt) >= breakDuration)
                 {
@@ -334,10 +343,12 @@ internal sealed class CircuitBreakerState
         BoundedLifecycleNotificationDispatcher.Reservation? reservation,
         CircuitBreakerLifecycleCallbacks lifecycleCallbacks)
     {
+        // Carry this execution's handlers through completion so shared state does not retain strategy-owned callbacks.
         var dispatch = false;
 
         lock (gate)
         {
+            // Requests admitted in an older generation may finish, but cannot alter the newer circuit state.
             if (generation != currentGeneration)
             {
                 return;
@@ -362,6 +373,7 @@ internal sealed class CircuitBreakerState
         bool dispatch,
         CircuitBreakerLifecycleCallbacks lifecycleCallbacks)
     {
+        // Consecutive count increments only for handled outcomes; ratio sampling records every classified outcome.
         if (consecutiveThreshold.HasValue)
         {
             consecutiveFailures = handled ? consecutiveFailures + 1 : 0;
@@ -374,6 +386,7 @@ internal sealed class CircuitBreakerState
 
         var opened = handled switch
         {
+            // Check consecutive first so it supplies the reason if both thresholds are reached by this outcome.
             true when consecutiveThreshold.HasValue && consecutiveFailures >= consecutiveThreshold.Value =>
                 "consecutive",
             true when failureRatio.HasValue && ratioSampler!.SampleCount >= minimumThroughput!.Value &&
@@ -469,6 +482,7 @@ internal sealed class CircuitBreakerState
 
     private void Open(string reason)
     {
+        // Starting a new open generation invalidates in-flight completions and resets both closed-state counters.
         status = CircuitStatus.Open;
         openReason = reason;
         openedAt = Stopwatch.GetTimestamp();

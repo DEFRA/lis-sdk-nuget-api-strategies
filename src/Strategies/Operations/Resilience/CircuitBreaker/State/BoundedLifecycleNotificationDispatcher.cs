@@ -10,6 +10,7 @@ internal sealed class BoundedLifecycleNotificationDispatcher
 {
     public const int DefaultCapacity = 16;
 
+    // Regular capacity is reserved before transitions; the single opening slot admits an open notification during saturation.
     private readonly Lock gate = new();
     private readonly Queue<Notification> notifications = new();
     private readonly Action<Action, Action?> invokeNotification;
@@ -44,6 +45,7 @@ internal sealed class BoundedLifecycleNotificationDispatcher
         ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(count, capacity);
 
+        // Wait without holding the dispatcher lock, and abandon the reservation attempt if the circuit state changes first.
         while (true)
         {
             Task capacitySignal;
@@ -76,6 +78,7 @@ internal sealed class BoundedLifecycleNotificationDispatcher
         bool preferOpeningCapacity,
         Action? onCallbackFailure = null)
     {
+        // Opening notifications use the dedicated slot when available; otherwise they, like other notifications, consume a reservation.
         lock (gate)
         {
             var usesOpeningCapacity = preferOpeningCapacity && !openingCapacityInUse;
@@ -106,6 +109,7 @@ internal sealed class BoundedLifecycleNotificationDispatcher
 
     public void Dispatch()
     {
+        // One caller drains the ordered queue. Callbacks run outside the lock, and their capacity is released only after they finish.
         while (true)
         {
             Notification notification;

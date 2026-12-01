@@ -8,6 +8,8 @@ using System.Diagnostics;
 
 internal sealed class BoundedRatioSampler
 {
+    // Keep 128 subdivisions plus the overlapping oldest bucket: memory is fixed, with at most one bucket width of
+    // time-window overhang.
     private const int BucketCount = 129;
     private const int BucketSubdivisions = 128;
 
@@ -31,6 +33,7 @@ internal sealed class BoundedRatioSampler
             throw new ArgumentOutOfRangeException(nameof(timestampFrequency));
         }
 
+        // Scaling stopwatch timestamps by 128 divides the requested duration into equal buckets without floating-point rounding.
         bucketDivisor = (Int128)samplingDuration.Ticks * frequency;
 
         this.timestampProvider = timestampProvider ?? Stopwatch.GetTimestamp;
@@ -62,6 +65,7 @@ internal sealed class BoundedRatioSampler
 
         if (hasLatestBucket && currentBucket < latestBucket)
         {
+            // A regressing clock must not move the ring backwards and make newer samples appear expired.
             currentBucket = latestBucket;
         }
 
@@ -104,12 +108,14 @@ internal sealed class BoundedRatioSampler
 
         if (currentBucket - latestBucket >= BucketCount)
         {
+            // A full-ring jump means every stored bucket is outside the retained range.
             ClearAllBuckets();
         }
         else
         {
             var oldestRetainedBucket = currentBucket - (BucketCount - 1);
 
+            // Clear collided/expired slots as time advances so aggregate counts stay in sync with the ring.
             for (var bucketIndex = latestBucket + 1; bucketIndex <= currentBucket; bucketIndex++)
             {
                 ref var bucket = ref buckets[GetSlotIndex(bucketIndex)];

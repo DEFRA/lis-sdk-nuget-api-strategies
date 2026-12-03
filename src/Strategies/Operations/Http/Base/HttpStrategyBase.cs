@@ -2,11 +2,10 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Base;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Http.Base;
 
 using System.Text;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Base;
+using Defra.Livestock.Sdk.Strategies.Operations.Base;
 
 /// <summary>
 /// Base class for http strategy builders.

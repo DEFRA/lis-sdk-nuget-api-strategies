@@ -2,9 +2,9 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Utilities;
+namespace Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Utilities;
 
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Services;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Services;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 

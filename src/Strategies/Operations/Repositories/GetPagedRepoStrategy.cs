@@ -2,17 +2,16 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Repositories;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Repositories;
 
 using System.Linq.Expressions;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Repositories;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Repositories;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Repositories.Pagination;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Requests.Pagination;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Responses.Pagination;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Repositories.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Repositories.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Repositories.Base;
+using Defra.Livestock.Sdk.Strategies.Operations.Repositories.Constants;
+using Defra.Livestock.Sdk.Strategies.Repositories;
+using Defra.Livestock.Sdk.Strategies.Repositories.Pagination;
+using Defra.Livestock.Sdk.Strategies.Requests.Pagination;
+using Defra.Livestock.Sdk.Strategies.Responses.Pagination;
 
 public sealed class GetPagedRepoStrategy<TService, TEntity> : RepoStrategyBase<TService,
     IGetPagedRepoStrategy<TService, TEntity>>, IGetPagedRepoStrategy<TService, TEntity>

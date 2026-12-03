@@ -2,22 +2,20 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Soap;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Http.Soap;
 
 using System.Diagnostics.CodeAnalysis;
 using System.Xml;
 using System.Xml.Linq;
 using System.Xml.Schema;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Soap;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Soap.Client;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Soap.Schemas.Builders;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Soap.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Soap.Schemas.Builders;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Soap.Serializer;
+using Defra.Livestock.Sdk.Strategies.Exceptions;
+using Defra.Livestock.Sdk.Strategies.Operations.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Base;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Soap.Client;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Soap.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Soap.Schemas.Builders;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Soap.Serializer;
 
 public sealed class SoapStrategy<TService>
     : HttpStrategyBase<TService, ISoapStrategy<TService>>,

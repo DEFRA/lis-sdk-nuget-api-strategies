@@ -2,7 +2,7 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Rest.Serializer;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Http.Rest.Serializer;
 
 using System.Text.Json;
 

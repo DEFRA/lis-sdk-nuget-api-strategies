@@ -2,10 +2,9 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Base;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Base;
 
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Context;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Base;
+using Defra.Livestock.Sdk.Strategies.Context;
 using Microsoft.Extensions.Logging;
 
 public abstract class StrategyFactoryBase<TService, TParent> : IStrategyFactory<TService, TParent>

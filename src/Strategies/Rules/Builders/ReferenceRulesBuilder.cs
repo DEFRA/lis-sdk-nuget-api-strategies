@@ -2,14 +2,12 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Rules.Builders;
+namespace Defra.Livestock.Sdk.Strategies.Rules.Builders;
 
 using System.Linq.Expressions;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Repositories;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Repositories.Rules;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Rules;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Rules.Builders;
+using Defra.Livestock.Sdk.Strategies.Exceptions;
+using Defra.Livestock.Sdk.Strategies.Repositories;
+using Defra.Livestock.Sdk.Strategies.Repositories.Rules;
 using Microsoft.Extensions.Logging;
 
 /// <summary>

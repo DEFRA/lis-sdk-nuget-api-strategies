@@ -2,20 +2,20 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.Operations;
+namespace Defra.Livestock.Sdk.Strategies.Tests.Operations;
 
 using System.Collections.Generic;
 using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Context;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Repositories;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Repositories.Pagination;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Requests.Pagination;
-using Defra.Livestock.Sdk.Api.Strategies.Operations;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Data;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Data.Repositories;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Services;
+using Defra.Livestock.Sdk.Strategies.Context;
+using Defra.Livestock.Sdk.Strategies.Operations;
+using Defra.Livestock.Sdk.Strategies.Repositories;
+using Defra.Livestock.Sdk.Strategies.Repositories.Pagination;
+using Defra.Livestock.Sdk.Strategies.Requests.Pagination;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Data;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Data.Repositories;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Services;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Shouldly;

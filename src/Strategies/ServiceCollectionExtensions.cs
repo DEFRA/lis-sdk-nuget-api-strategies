@@ -2,19 +2,14 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies;
+namespace Defra.Livestock.Sdk.Strategies;
 
 using System.Reflection;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Context;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Rest.Client;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Soap.Client;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Resilience.CircuitBreaker.Policies;
-using Defra.Livestock.Sdk.Api.Strategies.Context;
-using Defra.Livestock.Sdk.Api.Strategies.Operations;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Rest.Client;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Soap.Client;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Resilience.CircuitBreaker.Policies;
+using Defra.Livestock.Sdk.Strategies.Context;
+using Defra.Livestock.Sdk.Strategies.Operations;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Rest.Client;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Soap.Client;
+using Defra.Livestock.Sdk.Strategies.Operations.Resilience.CircuitBreaker.Policies;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

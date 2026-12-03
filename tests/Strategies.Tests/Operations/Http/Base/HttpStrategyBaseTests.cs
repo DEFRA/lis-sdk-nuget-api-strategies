@@ -2,9 +2,9 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.Operations.Http.Base;
+namespace Defra.Livestock.Sdk.Strategies.Tests.Operations.Http.Base;
 
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Strategies;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Strategies;
 using Shouldly;
 using Xunit;
 

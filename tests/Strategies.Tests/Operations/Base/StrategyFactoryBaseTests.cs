@@ -2,13 +2,13 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.Operations.Base;
+namespace Defra.Livestock.Sdk.Strategies.Tests.Operations.Base;
 
 using System;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Context;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Factories;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Services;
+using Defra.Livestock.Sdk.Strategies.Context;
+using Defra.Livestock.Sdk.Strategies.Operations.Base;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Factories;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Services;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Shouldly;

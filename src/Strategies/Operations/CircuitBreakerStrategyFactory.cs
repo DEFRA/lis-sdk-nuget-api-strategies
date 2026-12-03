@@ -2,15 +2,13 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations;
+namespace Defra.Livestock.Sdk.Strategies.Operations;
 
 using System;
 using System.Collections.Generic;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Resilience.CircuitBreaker;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Resilience.CircuitBreaker.Policies;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Resilience.CircuitBreaker;
+using Defra.Livestock.Sdk.Strategies.Operations.Base;
+using Defra.Livestock.Sdk.Strategies.Operations.Resilience.CircuitBreaker;
+using Defra.Livestock.Sdk.Strategies.Operations.Resilience.CircuitBreaker.Policies;
 using Microsoft.Extensions.DependencyInjection;
 using Polly.Registry;
 

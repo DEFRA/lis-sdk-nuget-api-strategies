@@ -2,10 +2,10 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Factories;
+namespace Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Factories;
 
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Services;
+using Defra.Livestock.Sdk.Strategies.Operations.Base;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Services;
 
 public sealed class TestStrategyFactoryUninitialized : StrategyFactoryBase<TestService, TestStrategyFactoryUninitialized>
 {

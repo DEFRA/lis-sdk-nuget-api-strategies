@@ -2,10 +2,9 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.Requests.Pagination;
+namespace Defra.Livestock.Sdk.Strategies.Tests.Requests.Pagination;
 
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Requests.Pagination;
-using global::Defra.Livestock.Sdk.Api.Strategies.Requests.Pagination;
+using Defra.Livestock.Sdk.Strategies.Requests.Pagination;
 using Shouldly;
 using Xunit;
 

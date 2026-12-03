@@ -2,22 +2,15 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests;
+namespace Defra.Livestock.Sdk.Strategies.Tests;
 
-using Defra.Livestock.Sdk.Api.Strategies;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Context;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Rest.Client;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Soap.Client;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Resilience.CircuitBreaker.Policies;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Requests.Pagination;
-using Defra.Livestock.Sdk.Api.Strategies.Context;
-using Defra.Livestock.Sdk.Api.Strategies.Operations;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Rest.Client;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Soap.Client;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Resilience.CircuitBreaker.Policies;
-using Defra.Livestock.Sdk.Api.Strategies.Requests.Pagination;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Services;
+using Defra.Livestock.Sdk.Strategies.Context;
+using Defra.Livestock.Sdk.Strategies.Operations;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Rest.Client;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Soap.Client;
+using Defra.Livestock.Sdk.Strategies.Operations.Resilience.CircuitBreaker.Policies;
+using Defra.Livestock.Sdk.Strategies.Requests.Pagination;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Services;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;

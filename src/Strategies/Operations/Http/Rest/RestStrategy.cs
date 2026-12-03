@@ -2,20 +2,19 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Rest;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Http.Rest;
 
 using System.Diagnostics.CodeAnalysis;
 using System.Net.Http;
 using System.Net.Mime;
 using System.Text.Json;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Rest;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Rest.Client;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Rest.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Rest.Serializer;
+using Defra.Livestock.Sdk.Strategies.Exceptions;
+using Defra.Livestock.Sdk.Strategies.Operations.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Base;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Rest.Client;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Rest.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Rest.Serializer;
 
 public sealed class RestStrategy<TService>
     : HttpStrategyBase<TService, IRestStrategy<TService>>,

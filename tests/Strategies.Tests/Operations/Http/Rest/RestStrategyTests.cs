@@ -2,26 +2,25 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.Operations.Http.Rest;
+namespace Defra.Livestock.Sdk.Strategies.Tests.Operations.Http.Rest;
 
 using System.Net;
 using System.Text.Json;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Context;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Rest;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Rest.Client;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Rest.Models;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Validation;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Rest;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Rest.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Data.Repositories;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Services;
+using Defra.Livestock.Sdk.Strategies.Context;
+using Defra.Livestock.Sdk.Strategies.Exceptions;
+using Defra.Livestock.Sdk.Strategies.Operations.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Rest;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Rest.Client;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Rest.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Rest.Models;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Data.Repositories;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Services;
+using Defra.Livestock.Sdk.Strategies.Validation;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Shouldly;
-using TestResult = Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Data.TestResult;
+using TestResult = Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Data.TestResult;
 
 public class RestStrategyTests
 {

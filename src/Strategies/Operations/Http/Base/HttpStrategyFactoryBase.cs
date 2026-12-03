@@ -2,10 +2,9 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Base;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Http.Base;
 
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Base;
+using Defra.Livestock.Sdk.Strategies.Operations.Base;
 
 public abstract class HttpStrategyFactoryBase<TService, TParent> : StrategyFactoryBase<TService, TParent>,
     IHttpStrategyFactory<TService, TParent>

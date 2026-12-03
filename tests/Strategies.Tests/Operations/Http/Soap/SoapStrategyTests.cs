@@ -2,32 +2,32 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.Operations.Http.Soap;
+namespace Defra.Livestock.Sdk.Strategies.Tests.Operations.Http.Soap;
 
 using System.Reflection;
 using System.Xml.Linq;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Context;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Soap.Client;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Soap.Models;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Validation;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Soap;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Soap.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Soap.Serializer;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Data.Repositories;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Services;
+using Defra.Livestock.Sdk.Strategies.Context;
+using Defra.Livestock.Sdk.Strategies.Exceptions;
+using Defra.Livestock.Sdk.Strategies.Operations.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Soap;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Soap.Client;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Soap.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Soap.Models;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Soap.Serializer;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Data.Repositories;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Services;
+using Defra.Livestock.Sdk.Strategies.Validation;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Shouldly;
 using Xunit;
-using TestResult = Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Data.TestResult;
+using TestResult = Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Data.TestResult;
 
 public class SoapStrategyTests
 {
     private const string TestSchemaEmbeddedResource =
-        "Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Data.Soap.Schemas.EmbeddedTestSchema.xsd";
+        "Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Data.Soap.Schemas.EmbeddedTestSchema.xsd";
 
     private static readonly string TestSchemaFilePath =
         Path.Combine(AppContext.BaseDirectory, "TestFramework/Data/Soap/Schemas/FileTestSchema.xsd");

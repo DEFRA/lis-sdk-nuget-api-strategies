@@ -2,11 +2,11 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.Extensions;
+namespace Defra.Livestock.Sdk.Strategies.Tests.Extensions;
 
 using System.Net;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions.Base;
+using Defra.Livestock.Sdk.Strategies.Exceptions;
+using Defra.Livestock.Sdk.Strategies.Exceptions.Base;
 
 public class HttpClientExceptionExtensionsTests
 {

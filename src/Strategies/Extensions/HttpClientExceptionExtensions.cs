@@ -3,12 +3,12 @@
 // </copyright>
 
 // ReSharper disable once CheckNamespace
-namespace Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions;
+namespace Defra.Livestock.Sdk.Strategies.Exceptions;
 
 using System;
 using System.Net;
 using System.Net.Http;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions.Base;
+using Defra.Livestock.Sdk.Strategies.Exceptions.Base;
 
 public static class HttpClientExceptionExtensions
 {

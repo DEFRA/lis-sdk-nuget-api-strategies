@@ -2,10 +2,10 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.Extensions;
+namespace Defra.Livestock.Sdk.Strategies.Tests.Extensions;
 
 using System;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions;
+using Defra.Livestock.Sdk.Strategies.Exceptions;
 using Shouldly;
 using Xunit;
 

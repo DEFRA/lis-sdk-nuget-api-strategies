@@ -2,22 +2,22 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.Operations.Http.Soap.Schemas.Builders;
+namespace Defra.Livestock.Sdk.Strategies.Tests.Operations.Http.Soap.Schemas.Builders;
 
 using System.Reflection;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Soap.Schemas.Builders;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Soap.Schemas.Resolvers;
+using Defra.Livestock.Sdk.Strategies.Exceptions;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Soap.Schemas.Builders;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Soap.Schemas.Resolvers;
 using Shouldly;
 using Xunit;
 
 public class SoapSchemaBuilderTests
 {
     private const string EmbeddedSchemaResourceName =
-        "Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Data.Soap.Schemas.EmbeddedTestSchema.xsd";
+        "Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Data.Soap.Schemas.EmbeddedTestSchema.xsd";
 
     private const string EmbeddedReferencingSchemaResourceName =
-        "Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Data.Soap.Schemas.EmbeddedReferencingSchema.xsd";
+        "Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Data.Soap.Schemas.EmbeddedReferencingSchema.xsd";
 
     private static readonly string FileSchemaFilePath = Path.Combine(
         AppContext.BaseDirectory,
@@ -194,7 +194,7 @@ public class SoapSchemaBuilderTests
         // Act
         var uri = resolver.ResolveUri(
             null,
-            $"embedded://Defra.Livestock.Sdk.Api.Strategies.Tests/{EmbeddedSchemaResourceName}");
+            $"embedded://Defra.Livestock.Sdk.Strategies.Tests/{EmbeddedSchemaResourceName}");
 
         var entity = resolver.GetEntity(uri, null, typeof(Stream));
 

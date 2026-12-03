@@ -2,7 +2,7 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Resilience.CircuitBreaker.Constants;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Resilience.CircuitBreaker.Constants;
 
 internal static class CircuitBreakerStrategyConstants
 {

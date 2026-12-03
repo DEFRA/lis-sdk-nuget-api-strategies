@@ -2,28 +2,28 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.Operations.Repositories;
+namespace Defra.Livestock.Sdk.Strategies.Tests.Operations.Repositories;
 
 using System;
 using System.Collections.Generic;
 using System.Linq.Expressions;
 using System.Threading.Tasks;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Context;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Repositories;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Requests.Pagination;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Validation;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Repositories;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Repositories.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Data.Repositories;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Services;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Utilities;
+using Defra.Livestock.Sdk.Strategies.Context;
+using Defra.Livestock.Sdk.Strategies.Exceptions;
+using Defra.Livestock.Sdk.Strategies.Operations.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Repositories;
+using Defra.Livestock.Sdk.Strategies.Operations.Repositories.Constants;
+using Defra.Livestock.Sdk.Strategies.Repositories;
+using Defra.Livestock.Sdk.Strategies.Requests.Pagination;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Data.Repositories;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Services;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Utilities;
+using Defra.Livestock.Sdk.Strategies.Validation;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Shouldly;
 using Xunit;
-using TestResult = Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Data.TestResult;
+using TestResult = Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Data.TestResult;
 
 public class GetPagedRepoStrategyTests
 {

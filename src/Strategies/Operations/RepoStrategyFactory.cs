@@ -2,13 +2,11 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations;
+namespace Defra.Livestock.Sdk.Strategies.Operations;
 
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Repositories;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Repositories.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Repositories;
+using Defra.Livestock.Sdk.Strategies.Operations.Base;
+using Defra.Livestock.Sdk.Strategies.Operations.Repositories;
+using Defra.Livestock.Sdk.Strategies.Operations.Repositories.Base;
 
 public sealed class RepoStrategyFactory<TService> : StrategyFactoryBase<TService, IRepoStrategyFactory<TService>>,
     IRepoStrategyFactory<TService>

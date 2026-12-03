@@ -2,7 +2,7 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Constants;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Constants;
 
 internal static class StrategyConstants
 {

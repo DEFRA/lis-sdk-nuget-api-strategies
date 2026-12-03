@@ -2,7 +2,7 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.Operations.Resilience.CircuitBreaker.Policies;
+namespace Defra.Livestock.Sdk.Strategies.Tests.Operations.Resilience.CircuitBreaker.Policies;
 
 using System;
 using System.Net;
@@ -10,12 +10,11 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Schema;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Resilience.CircuitBreaker;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Resilience.CircuitBreaker;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Resilience.CircuitBreaker.Policies;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Services;
+using Defra.Livestock.Sdk.Strategies.Exceptions;
+using Defra.Livestock.Sdk.Strategies.Exceptions.Base;
+using Defra.Livestock.Sdk.Strategies.Operations.Resilience.CircuitBreaker;
+using Defra.Livestock.Sdk.Strategies.Operations.Resilience.CircuitBreaker.Policies;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Services;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Polly.Registry;

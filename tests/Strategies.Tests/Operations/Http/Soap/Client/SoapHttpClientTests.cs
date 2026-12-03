@@ -2,14 +2,14 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.Operations.Http.Soap.Client;
+namespace Defra.Livestock.Sdk.Strategies.Tests.Operations.Http.Soap.Client;
 
 using System.Net;
 using System.Text;
 using System.Xml.Linq;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Soap.Client;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Handlers;
+using Defra.Livestock.Sdk.Strategies.Exceptions;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Soap.Client;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Handlers;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Shouldly;

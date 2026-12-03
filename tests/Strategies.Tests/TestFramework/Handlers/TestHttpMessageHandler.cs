@@ -2,7 +2,7 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Handlers;
+namespace Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Handlers;
 
 public sealed class TestHttpMessageHandler : HttpMessageHandler
 {

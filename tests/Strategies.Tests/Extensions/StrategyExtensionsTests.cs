@@ -2,12 +2,12 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.Extensions;
+namespace Defra.Livestock.Sdk.Strategies.Tests.Extensions;
 
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Validation;
-using Defra.Livestock.Sdk.Api.Strategies.Operations;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Services;
+using Defra.Livestock.Sdk.Strategies.Operations;
+using Defra.Livestock.Sdk.Strategies.Operations.Base;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Services;
+using Defra.Livestock.Sdk.Strategies.Validation;
 using FluentValidation;
 using FluentValidation.Results;
 using NSubstitute;

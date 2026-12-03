@@ -2,18 +2,16 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Repositories;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Repositories;
 
 using System.Linq.Expressions;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Repositories;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Repositories;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Requests;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Rules.Builders;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Repositories.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Repositories.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Rules.Builders;
+using Defra.Livestock.Sdk.Strategies.Exceptions;
+using Defra.Livestock.Sdk.Strategies.Operations.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Repositories.Base;
+using Defra.Livestock.Sdk.Strategies.Operations.Repositories.Constants;
+using Defra.Livestock.Sdk.Strategies.Repositories;
+using Defra.Livestock.Sdk.Strategies.Requests;
+using Defra.Livestock.Sdk.Strategies.Rules.Builders;
 
 public sealed class GetRepoStrategy<TService, TEntity>
     : RepoStrategyBase<TService, IGetRepoStrategy<TService, TEntity>>, IGetRepoStrategy<TService, TEntity>

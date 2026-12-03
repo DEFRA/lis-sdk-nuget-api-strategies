@@ -2,18 +2,16 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Repositories;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Repositories;
 
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Repositories;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Repositories;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Requests;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Rules.Builders;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Repositories.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Repositories.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Rules.Builders;
+using Defra.Livestock.Sdk.Strategies.Operations.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Repositories.Base;
+using Defra.Livestock.Sdk.Strategies.Operations.Repositories.Constants;
+using Defra.Livestock.Sdk.Strategies.Repositories;
+using Defra.Livestock.Sdk.Strategies.Requests;
+using Defra.Livestock.Sdk.Strategies.Rules.Builders;
 
 public sealed class UpsertRepoStrategy<TService, TEntity>
     : RepoStrategyBase<TService, IUpsertRepoStrategy<TService, TEntity>>,

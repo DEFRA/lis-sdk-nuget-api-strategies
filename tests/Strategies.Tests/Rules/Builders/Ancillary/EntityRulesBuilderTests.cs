@@ -2,11 +2,11 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.Rules.Builders.Ancillary;
+namespace Defra.Livestock.Sdk.Strategies.Tests.Rules.Builders.Ancillary;
 
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Rules;
-using Defra.Livestock.Sdk.Api.Strategies.Rules.Builders.Ancillary;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Data.Repositories;
+using Defra.Livestock.Sdk.Strategies.Rules;
+using Defra.Livestock.Sdk.Strategies.Rules.Builders.Ancillary;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Data.Repositories;
 using NSubstitute;
 using Shouldly;
 using Xunit;

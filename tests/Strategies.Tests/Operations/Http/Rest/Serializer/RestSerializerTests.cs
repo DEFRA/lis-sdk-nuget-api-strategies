@@ -2,12 +2,12 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.Operations.Http.Rest.Serializer;
+namespace Defra.Livestock.Sdk.Strategies.Tests.Operations.Http.Rest.Serializer;
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Rest.Serializer;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Data.Repositories;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Rest.Serializer;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Data.Repositories;
 using Shouldly;
 
 public class RestSerializerTests

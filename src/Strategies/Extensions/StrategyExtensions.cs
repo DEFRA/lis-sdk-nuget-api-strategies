@@ -3,10 +3,10 @@
 // </copyright>
 
 // ReSharper disable CheckNamespace
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations;
+namespace Defra.Livestock.Sdk.Strategies.Operations;
 
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Validation;
+using Defra.Livestock.Sdk.Strategies.Operations.Base;
+using Defra.Livestock.Sdk.Strategies.Validation;
 using FluentValidation;
 using FluentValidation.Results;
 

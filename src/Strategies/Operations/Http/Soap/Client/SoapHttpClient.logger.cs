@@ -2,7 +2,7 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Soap.Client;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Http.Soap.Client;
 
 using Microsoft.Extensions.Logging;
 

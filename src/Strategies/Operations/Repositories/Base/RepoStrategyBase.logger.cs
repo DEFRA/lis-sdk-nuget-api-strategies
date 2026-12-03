@@ -2,7 +2,7 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Repositories.Base;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Repositories.Base;
 
 using Microsoft.Extensions.Logging;
 

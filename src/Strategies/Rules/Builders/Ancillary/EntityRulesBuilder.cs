@@ -2,10 +2,9 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Rules.Builders.Ancillary;
+namespace Defra.Livestock.Sdk.Strategies.Rules.Builders.Ancillary;
 
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Repositories.Rules;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Rules;
+using Defra.Livestock.Sdk.Strategies.Repositories.Rules;
 
 internal class EntityRulesBuilder<TEntity>
     where TEntity : class

@@ -2,10 +2,10 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.Context;
+namespace Defra.Livestock.Sdk.Strategies.Tests.Context;
 
 using System.Security.Claims;
-using Defra.Livestock.Sdk.Api.Strategies.Context;
+using Defra.Livestock.Sdk.Strategies.Context;
 using NSubstitute;
 using Shouldly;
 using Xunit;

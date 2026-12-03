@@ -2,13 +2,13 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Utilities;
+namespace Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Utilities;
 
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Repositories;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Repositories.Pagination;
-using Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Utilities.Models;
+using Defra.Livestock.Sdk.Strategies.Repositories;
+using Defra.Livestock.Sdk.Strategies.Repositories.Pagination;
+using Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Utilities.Models;
 using NSubstitute;
 using NSubstitute.Core;
 

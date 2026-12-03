@@ -2,7 +2,7 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Soap.Serializer;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Http.Soap.Serializer;
 
 using System.Xml.Linq;
 using System.Xml.Serialization;

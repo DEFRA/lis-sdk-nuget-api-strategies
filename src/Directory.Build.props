@@ -10,8 +10,8 @@
     <Description>Implementation of the Livestock Information Service (LIS) strategies package: fluent strategy builders and factories for repository, REST, SOAP and circuit breaker operations, with business rule builders, request validation and dependency injection registration.</Description>
     <PackageTags>defra;dotnet;livestock</PackageTags>
 
-    <PackageProjectUrl>https://github.com/DEFRA/lis-sdk-nuget-api-strategies</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/DEFRA/lis-sdk-nuget-api-strategies</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/DEFRA/lis-sdk-nuget-strategies</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/DEFRA/lis-sdk-nuget-strategies</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
 
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
@@ -23,7 +23,7 @@
   <PropertyGroup>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
-  
+
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)../LICENSE" Pack="true" PackagePath="/" />
     <None Include="$(MSBuildThisFileDirectory)../icon.png" Pack="true" PackagePath="/" />

@@ -2,9 +2,8 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Requests.Pagination;
+namespace Defra.Livestock.Sdk.Strategies.Requests.Pagination;
 
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Requests.Pagination;
 using FluentValidation;
 
 public class PagedQueryValidator : AbstractValidator<PagedQuery>

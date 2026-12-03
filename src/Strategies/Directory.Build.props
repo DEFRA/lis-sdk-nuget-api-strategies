@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Defra.Livestock.Sdk.Api.Strategies.Abstractions" />
+    <PackageReference Include="Defra.Livestock.Sdk.Strategies.Abstractions" />
     <PackageReference Include="FluentValidation" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
@@ -30,6 +30,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="Defra.Livestock.Sdk.Api.Strategies.Tests" />
+    <InternalsVisibleTo Include="Defra.Livestock.Sdk.Strategies.Tests" />
   </ItemGroup>
 </Project>

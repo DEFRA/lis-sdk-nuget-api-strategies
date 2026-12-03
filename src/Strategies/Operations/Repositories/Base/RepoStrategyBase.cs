@@ -2,10 +2,9 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Repositories.Base;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Repositories.Base;
 
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Repositories.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Base;
+using Defra.Livestock.Sdk.Strategies.Operations.Base;
 
 /// <summary>
 /// Base class for repository strategy builders.

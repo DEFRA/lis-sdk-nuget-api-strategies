@@ -2,9 +2,9 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Data;
+namespace Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Data;
 
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Requests;
+using Defra.Livestock.Sdk.Strategies.Requests;
 
 public class TestRequest : ILoggableById
 {

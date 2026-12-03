@@ -2,10 +2,9 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Context;
+namespace Defra.Livestock.Sdk.Strategies.Context;
 
 using System.Security.Claims;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Context;
 
 public class OperatorContext : IOperatorContext
 {

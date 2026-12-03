@@ -5,7 +5,7 @@
 // ReSharper disable once CheckNamespace
 namespace System;
 
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions;
+using Defra.Livestock.Sdk.Strategies.Exceptions;
 
 public static class ExceptionExtensions
 {

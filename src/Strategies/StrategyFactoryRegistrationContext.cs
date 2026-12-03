@@ -2,9 +2,9 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies;
+namespace Defra.Livestock.Sdk.Strategies;
 
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Context;
+using Defra.Livestock.Sdk.Strategies.Context;
 using Microsoft.Extensions.Logging;
 
 public class StrategyFactoryRegistrationContext<TService>

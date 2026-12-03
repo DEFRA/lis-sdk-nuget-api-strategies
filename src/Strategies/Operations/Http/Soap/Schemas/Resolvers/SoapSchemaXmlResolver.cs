@@ -2,7 +2,7 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Soap.Schemas.Resolvers;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Http.Soap.Schemas.Resolvers;
 
 using System.Net;
 using System.Reflection;

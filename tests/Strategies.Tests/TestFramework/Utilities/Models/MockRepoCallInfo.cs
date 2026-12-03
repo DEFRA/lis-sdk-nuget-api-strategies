@@ -2,7 +2,7 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.TestFramework.Utilities.Models;
+namespace Defra.Livestock.Sdk.Strategies.Tests.TestFramework.Utilities.Models;
 
 public class MockRepoCallInfo
 {

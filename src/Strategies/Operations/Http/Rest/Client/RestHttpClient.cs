@@ -2,15 +2,14 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Rest.Client;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Http.Rest.Client;
 
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Rest.Client;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Rest.Models;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Constants;
+using Defra.Livestock.Sdk.Strategies.Exceptions;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Rest.Models;
 using Microsoft.Extensions.Logging;
 
 /// <summary>

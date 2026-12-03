@@ -2,10 +2,10 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Tests.Operations.Resilience.CircuitBreaker;
+namespace Defra.Livestock.Sdk.Strategies.Tests.Operations.Resilience.CircuitBreaker;
 
 using System;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Resilience.CircuitBreaker.State;
+using Defra.Livestock.Sdk.Strategies.Operations.Resilience.CircuitBreaker.State;
 using Shouldly;
 using Xunit;
 

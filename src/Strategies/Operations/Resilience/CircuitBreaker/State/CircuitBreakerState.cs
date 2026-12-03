@@ -2,7 +2,7 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Resilience.CircuitBreaker.State;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Resilience.CircuitBreaker.State;
 
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -208,24 +208,24 @@ internal sealed class CircuitBreakerState
                                 false,
                                 isCircuitRejection: true));
                     case CircuitStatus.Open:
-                    {
-                        var elapsed = Stopwatch.GetElapsedTime(openedAt);
-
-                        if (elapsed < breakDuration)
                         {
-                            return new Admission<TResult>(
-                                0,
-                                null,
-                                null,
-                                false,
-                                CircuitBreakerExecutionOutcome<TResult>.FromException(
-                                    new BrokenCircuitException("The circuit is open.", breakDuration - elapsed),
-                                    false,
-                                    isCircuitRejection: true));
-                        }
+                            var elapsed = Stopwatch.GetElapsedTime(openedAt);
 
-                        break;
-                    }
+                            if (elapsed < breakDuration)
+                            {
+                                return new Admission<TResult>(
+                                    0,
+                                    null,
+                                    null,
+                                    false,
+                                    CircuitBreakerExecutionOutcome<TResult>.FromException(
+                                        new BrokenCircuitException("The circuit is open.", breakDuration - elapsed),
+                                        false,
+                                        isCircuitRejection: true));
+                            }
+
+                            break;
+                        }
                 }
 
                 stateChangeSignal = stateChanged.Task;

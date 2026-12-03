@@ -2,14 +2,12 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations;
+namespace Defra.Livestock.Sdk.Strategies.Operations;
 
 using System.Text.Json;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Rest;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Http.Rest.Client;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Http.Rest;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Base;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Rest;
+using Defra.Livestock.Sdk.Strategies.Operations.Http.Rest.Client;
 using Microsoft.Extensions.DependencyInjection;
 
 public sealed class RestStrategyFactory<TService> : HttpStrategyFactoryBase<TService, IRestStrategyFactory<TService>>,

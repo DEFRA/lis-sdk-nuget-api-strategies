@@ -2,21 +2,21 @@
 // Copyright (c) Defra. All rights reserved.
 // </copyright>
 
-namespace Defra.Livestock.Sdk.Api.Strategies.Operations.Resilience.CircuitBreaker;
+namespace Defra.Livestock.Sdk.Strategies.Operations.Resilience.CircuitBreaker;
 
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Exceptions.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Resilience.CircuitBreaker;
-using Defra.Livestock.Sdk.Api.Strategies.Abstractions.Operations.Resilience.CircuitBreaker.Policies;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Base;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Resilience.CircuitBreaker.Constants;
-using Defra.Livestock.Sdk.Api.Strategies.Operations.Resilience.CircuitBreaker.State;
+using Defra.Livestock.Sdk.Strategies.Exceptions;
+using Defra.Livestock.Sdk.Strategies.Exceptions.Base;
+using Defra.Livestock.Sdk.Strategies.Operations.Base;
+using Defra.Livestock.Sdk.Strategies.Operations.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Resilience.CircuitBreaker;
+using Defra.Livestock.Sdk.Strategies.Operations.Resilience.CircuitBreaker.Constants;
+using Defra.Livestock.Sdk.Strategies.Operations.Resilience.CircuitBreaker.Policies;
+using Defra.Livestock.Sdk.Strategies.Operations.Resilience.CircuitBreaker.State;
 using Polly.Registry;
 
 /// <summary>
@@ -440,10 +440,10 @@ public sealed partial class CircuitBreakerStrategy<TService>
             case Func<CancellationToken, Task<TResult>> typedAction:
                 return await typedAction(token);
             case Func<CancellationToken, Task<object?>> voidAction:
-            {
-                var voidRes = await voidAction(token);
-                return (TResult)voidRes!;
-            }
+                {
+                    var voidRes = await voidAction(token);
+                    return (TResult)voidRes!;
+                }
 
             default:
                 throw new InvalidOperationException(
@@ -469,10 +469,10 @@ public sealed partial class CircuitBreakerStrategy<TService>
             case Func<CancellationToken, Task<TResult>> typedFallback:
                 return await typedFallback(ct);
             case Func<CancellationToken, Task<object?>> voidFallback:
-            {
-                var voidRes = await voidFallback(ct);
-                return (TResult)voidRes!;
-            }
+                {
+                    var voidRes = await voidFallback(ct);
+                    return (TResult)voidRes!;
+                }
 
             default:
                 throw new InvalidOperationException(
